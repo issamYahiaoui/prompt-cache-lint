@@ -1,0 +1,126 @@
+//! Acceptance tests: run the binary over the committed fixtures.
+
+use std::process::Output;
+
+use assert_cmd::cargo::cargo_bin_cmd;
+use serde_json::Value;
+
+fn run(args: &[&str]) -> Output {
+    cargo_bin_cmd!("prompt-cache-lint")
+        .args(args)
+        .output()
+        .expect("binary runs")
+}
+
+fn json_report(path: &str) -> (Value, i32) {
+    let out = run(&[path, "--format", "json"]);
+    let report = serde_json::from_slice(&out.stdout).expect("valid JSON report");
+    (report, out.status.code().expect("exit code"))
+}
+
+fn rules(report: &Value, severity: &str) -> Vec<String> {
+    report["findings"]
+        .as_array()
+        .expect("findings")
+        .iter()
+        .filter(|f| f["severity"] == severity)
+        .map(|f| f["rule"].as_str().expect("rule").to_string())
+        .collect()
+}
+
+#[test]
+fn clean_fixtures_exit_zero() {
+    let out = run(&["fixtures/clean", "--fail-on", "warning"]);
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(out.status.code(), Some(0), "{text}");
+    assert!(text.contains("No cache breakers found."));
+}
+
+#[test]
+fn each_broken_fixture_reports_its_rule_with_changed_bytes_and_cost() {
+    for rule in [
+        "volatile-early",
+        "tool-order",
+        "system-changed",
+        "breakpoint-after-volatile",
+    ] {
+        let (report, code) = json_report(&format!("fixtures/broken/{rule}.jsonl"));
+        assert_eq!(code, 1, "{rule}");
+        assert_eq!(rules(&report, "error"), vec![rule.to_string()], "{rule}");
+        let error = report["findings"]
+            .as_array()
+            .expect("findings")
+            .iter()
+            .find(|f| f["severity"] == "error")
+            .expect("error finding");
+        assert_ne!(
+            error["changed"]["before"], error["changed"]["after"],
+            "{rule}"
+        );
+        assert!(
+            error["lost_tokens"].as_u64().expect("tokens") > 1000,
+            "{rule}"
+        );
+        assert!(
+            error["wasted_usd"].as_f64().expect("priced") > 0.0,
+            "{rule}"
+        );
+    }
+}
+
+#[test]
+fn broken_set_exits_non_zero_with_readable_report() {
+    let out = run(&["fixtures/broken", "--no-color"]);
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(out.status.code(), Some(1));
+    assert!(text.contains("error   tool-order"), "{text}");
+    assert!(text.contains("- tore. Answer in at most four"), "{text}");
+    assert!(text.contains("4 error(s), 2 warning(s)"), "{text}");
+    assert!(!text.contains('\x1b'), "no colour when piped");
+}
+
+#[test]
+fn fail_on_controls_the_exit_code() {
+    let first_request_only = "fixtures/broken/volatile-early.jsonl";
+    let out = run(&["fixtures/broken", "--fail-on", "never"]);
+    assert_eq!(out.status.code(), Some(0));
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("one.jsonl");
+    let first = std::fs::read_to_string(first_request_only).expect("fixture");
+    std::fs::write(&path, first.lines().next().expect("line")).expect("write");
+    let path = path.to_str().expect("utf8");
+    assert_eq!(
+        run(&[path]).status.code(),
+        Some(0),
+        "a warning alone passes"
+    );
+    assert_eq!(run(&[path, "--fail-on", "warning"]).status.code(), Some(1));
+}
+
+#[test]
+fn unreadable_input_exits_two() {
+    let out = run(&["does-not-exist.json"]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("does-not-exist.json"));
+}
+
+#[test]
+fn custom_price_table_is_used() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("prices.json");
+    std::fs::write(
+        &path,
+        r#"{"version":"custom-1","source":"test","models":[]}"#,
+    )
+    .expect("write");
+    let out = run(&[
+        "fixtures/broken/tool-order.jsonl",
+        "--format",
+        "json",
+        "--prices",
+        path.to_str().expect("utf8"),
+    ]);
+    let report: Value = serde_json::from_slice(&out.stdout).expect("json");
+    assert_eq!(report["prices"]["version"], "custom-1");
+    assert_eq!(report["totals"]["unpriced_models"][0], "claude-sonnet-5-5");
+}
