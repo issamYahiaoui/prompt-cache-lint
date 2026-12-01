@@ -1,0 +1,9 @@
+# `docker compose up` lints the bundled fixtures; mount your own logs at /work to lint those:
+#   docker compose run --rm thrift /work/your-logs
+services:
+  thrift:
+    build: .
+    image: prompt-cache-lint
+    volumes:
+      - ./fixtures:/work/fixtures:ro
+    command: ["/work/fixtures", "--fail-on", "never"]
