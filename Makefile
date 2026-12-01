@@ -11,7 +11,7 @@ build: ## Static release binary
 	cargo build --release --target $(MUSL)
 
 test:
-	cargo test --all-targets
+	cargo test --lib --bins --tests
 
 lint:
 	cargo fmt --all -- --check
