@@ -1,0 +1,46 @@
+name: "Thrift: prompt-cache-lint"
+description: "Find what breaks your prompt cache in recorded LLM requests, and put a price on it."
+author: "issamYahiaoui"
+branding:
+  icon: "scissors"
+  color: "green"
+inputs:
+  paths:
+    description: "Space-separated request logs, tapes or directories to lint."
+    required: true
+  fail-on:
+    description: "error (default), warning or never."
+    required: false
+    default: "error"
+  prices:
+    description: "Optional price table JSON to use instead of the built-in one."
+    required: false
+    default: ""
+outputs:
+  report:
+    description: "Path to the JSON report."
+    value: ${{ steps.lint.outputs.report }}
+runs:
+  using: "composite"
+  steps:
+    - name: Build prompt-cache-lint
+      shell: bash
+      working-directory: ${{ github.action_path }}
+      run: cargo install --path . --locked --quiet --root "$RUNNER_TEMP/thrift"
+    - name: Lint recorded requests
+      id: lint
+      shell: bash
+      env:
+        PATHS: ${{ inputs.paths }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        PRICES: ${{ inputs.prices }}
+      run: |
+        bin="$RUNNER_TEMP/thrift/bin/prompt-cache-lint"
+        args=()
+        [ -n "$PRICES" ] && args+=(--prices "$PRICES")
+        read -r -a paths <<< "$PATHS"
+        report="$RUNNER_TEMP/thrift-report.json"
+        echo "report=$report" >> "$GITHUB_OUTPUT"
+        "$bin" "${paths[@]}" "${args[@]}" --format json --fail-on never > "$report"
+        { echo '### Thrift: prompt cache report'; echo '```'; "$bin" "${paths[@]}" "${args[@]}" --no-color --fail-on never; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+        "$bin" "${paths[@]}" "${args[@]}" --no-color --fail-on "$FAIL_ON"
