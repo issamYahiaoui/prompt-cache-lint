@@ -43,14 +43,16 @@ pub fn estimate_tokens(bytes: usize) -> u64 {
     bytes.div_ceil(4) as u64
 }
 
-/// Extra spend caused by sending `tokens` uncached instead of reading them from cache.
-/// With explicit caching a miss writes the cache again, so a miss costs the write price.
+/// Extra spend caused by sending `tokens` uncached instead of reading them from cache,
+/// rounded to a millionth of a dollar. With explicit caching a miss writes the cache
+/// again, so a miss costs the write price.
 pub fn wasted_usd(price: &ModelPrice, provider: Provider, tokens: u64) -> f64 {
     let miss = match provider {
         Provider::Anthropic => price.cache_write,
         Provider::Openai => price.input,
     };
-    tokens as f64 / 1_000_000.0 * (miss - price.cache_read)
+    let usd = tokens as f64 / 1_000_000.0 * (miss - price.cache_read);
+    (usd * 1e6).round() / 1e6
 }
 
 #[cfg(test)]
