@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 320" width="1280" height="320">
+<rect width="1280" height="320" rx="24" fill="#0d1117"/>
+<rect x="0" y="0" width="12" height="320" fill="#1f9d6b"/>
+<g transform="translate(96 88) scale(6)" fill="none" stroke="#1f9d6b" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 2.5 L12.8 11.2"/><path d="M10.2 9.6 L15.6 13.8 L12.6 21 L3.5 14 Z"/><path d="M6.9 16.6 L11.2 12.6"/><path d="M9.6 18.7 L13.4 15.2"/></g>
+<text x="280" y="160" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="84" font-weight="700" fill="#e6edf3">Thrift</text>
+<text x="280" y="214" font-family="Inter, Segoe UI, Helvetica, Arial, sans-serif" font-size="25" fill="#9da7b3">Find what breaks your prompt cache, offline, in CI, and put a price on it.</text>
+<text x="280" y="262" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="22" fill="#1f9d6b">prompt-cache-lint</text>
+</svg>
