@@ -1,0 +1,12 @@
+// Static site (docs, demo, walkthrough, sample report) on Workers static assets.
+// Deployed only by .github/workflows/release.yml after a release.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "prompt-cache-lint",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./site/dist",
+    "not_found_handling": "404-page"
+  }
+}

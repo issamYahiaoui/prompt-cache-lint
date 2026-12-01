@@ -1,0 +1,117 @@
+//! Thin transport layer: parse arguments, run the lint use case, print, choose the exit code.
+
+use std::io::IsTerminal;
+use std::path::PathBuf;
+use std::process::ExitCode;
+
+use clap::{Parser, ValueEnum};
+
+use crate::adapters::readers::files::FileSource;
+use crate::adapters::{prices, render};
+use crate::application::lint::{Report, lint};
+use crate::application::ports::RequestSource;
+use crate::domain::finding::Severity;
+use crate::domain::request::Provider;
+
+/// Exit code when findings reach the `--fail-on` level.
+pub const EXIT_FINDINGS: u8 = 1;
+/// Exit code for unreadable input or a bad price table (clap also uses 2 for bad flags).
+pub const EXIT_INPUT: u8 = 2;
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum Format {
+    Text,
+    Json,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum FailOn {
+    /// Fail when the cache was broken between two recorded requests.
+    Error,
+    /// Also fail on volatile content that is likely to break the cache.
+    Warning,
+    /// Always exit zero.
+    Never,
+}
+
+#[derive(Debug, Clone, Copy, ValueEnum)]
+enum ProviderArg {
+    Auto,
+    Anthropic,
+    Openai,
+}
+
+/// Find what breaks your prompt cache in recorded requests, and estimate what it costs.
+#[derive(Debug, Parser)]
+#[command(name = "prompt-cache-lint", version, about)]
+struct Cli {
+    /// Request logs or tapes: .json, .jsonl or .ndjson files, or directories of them.
+    #[arg(required = true)]
+    paths: Vec<PathBuf>,
+    /// Report format.
+    #[arg(long, value_enum, default_value_t = Format::Text)]
+    format: Format,
+    /// Lowest severity that makes the exit code non-zero.
+    #[arg(long, value_enum, default_value_t = FailOn::Error)]
+    fail_on: FailOn,
+    /// Price table JSON to use instead of the built-in one.
+    #[arg(long)]
+    prices: Option<PathBuf>,
+    /// API family of the requests; `auto` detects it per request.
+    #[arg(long, value_enum, default_value_t = ProviderArg::Auto)]
+    provider: ProviderArg,
+    /// Never colour the text report.
+    #[arg(long)]
+    no_color: bool,
+}
+
+fn exit_code(report: &Report, fail_on: FailOn) -> u8 {
+    let threshold = match fail_on {
+        FailOn::Error => Severity::Error,
+        FailOn::Warning => Severity::Warning,
+        FailOn::Never => return 0,
+    };
+    if report.worst().is_some_and(|w| w >= threshold) {
+        EXIT_FINDINGS
+    } else {
+        0
+    }
+}
+
+fn run(cli: Cli) -> Result<u8, String> {
+    let table = match &cli.prices {
+        Some(p) => prices::from_file(p).map_err(|e| e.to_string())?,
+        None => prices::builtin(),
+    };
+    let provider = match cli.provider {
+        ProviderArg::Auto => None,
+        ProviderArg::Anthropic => Some(Provider::Anthropic),
+        ProviderArg::Openai => Some(Provider::Openai),
+    };
+    let streams = FileSource {
+        paths: cli.paths,
+        provider,
+    }
+    .load()
+    .map_err(|e| e.to_string())?;
+    let report = lint(&streams, &table);
+    let color =
+        !cli.no_color && std::env::var_os("NO_COLOR").is_none() && std::io::stdout().is_terminal();
+    let text = match cli.format {
+        Format::Text => render::terminal::render(&report, color),
+        Format::Json => render::json::render(&report),
+    };
+    print!("{text}");
+    Ok(exit_code(&report, cli.fail_on))
+}
+
+/// Entry point used by `main`.
+pub fn main() -> ExitCode {
+    match run(Cli::parse()) {
+        Ok(code) => ExitCode::from(code),
+        Err(message) => {
+            eprintln!("prompt-cache-lint: {message}");
+            ExitCode::from(EXIT_INPUT)
+        }
+    }
+}

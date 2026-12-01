@@ -1,0 +1,221 @@
+//! The lint use case: run every rule over every request and price the findings.
+
+use std::collections::{BTreeSet, HashMap, HashSet};
+
+use serde::Serialize;
+
+use super::ports::RequestStream;
+use crate::domain::analysis::{CacheOutcome, analyse};
+use crate::domain::cost::{PriceTable, estimate_tokens, wasted_usd};
+use crate::domain::diff::diverge;
+use crate::domain::finding::{Finding, Severity};
+use crate::domain::request::Request;
+use crate::domain::rules::{RuleContext, prefix_changed, registry};
+use crate::domain::volatile::{VolatileMatch, find_volatile};
+
+/// Version and origin of the price table used.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct PriceInfo {
+    pub version: String,
+    pub source: String,
+}
+
+/// Run totals.
+#[derive(Debug, Clone, PartialEq, Serialize, Default)]
+pub struct Totals {
+    pub errors: usize,
+    pub warnings: usize,
+    pub lost_tokens: u64,
+    pub wasted_usd: f64,
+    /// Models seen with lost cache but no price, so `wasted_usd` leaves them out.
+    pub unpriced_models: Vec<String>,
+}
+
+/// Everything a run found.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct Report {
+    pub version: String,
+    pub prices: PriceInfo,
+    pub requests: usize,
+    pub pairs: usize,
+    pub findings: Vec<Finding>,
+    pub totals: Totals,
+}
+
+impl Report {
+    /// Highest severity found, if any.
+    pub fn worst(&self) -> Option<Severity> {
+        self.findings.iter().map(|f| f.severity).max()
+    }
+}
+
+fn volatile_of(r: &Request) -> Vec<VolatileMatch> {
+    let offsets = r.offsets();
+    r.segments
+        .iter()
+        .enumerate()
+        .flat_map(|(i, s)| find_volatile(&s.text, offsets[i]))
+        .collect()
+}
+
+fn check(cur: &Request, prev: Option<&Request>) -> (Vec<Finding>, CacheOutcome) {
+    let divergence = prev.and_then(|p| diverge(p, cur));
+    let outcome = prev.map_or_else(CacheOutcome::default, |p| {
+        analyse(p, cur, divergence.as_ref())
+    });
+    let volatile = volatile_of(cur);
+    let ctx = RuleContext {
+        cur,
+        prev,
+        divergence: divergence.as_ref(),
+        outcome,
+        volatile: &volatile,
+    };
+    let mut findings: Vec<Finding> = registry().iter().flat_map(|r| r.check(&ctx)).collect();
+    if outcome.lost_bytes() > 0 && !findings.iter().any(|f| f.explains_divergence) {
+        findings.extend(prefix_changed(&ctx));
+    }
+    (findings, outcome)
+}
+
+/// Put the lost tokens and their price on the finding that explains the divergence.
+fn price(findings: &mut [Finding], outcome: CacheOutcome, cur: &Request, prices: &PriceTable) {
+    let Some(f) = findings.iter_mut().find(|f| f.explains_divergence) else {
+        return;
+    };
+    f.lost_tokens = estimate_tokens(outcome.lost_bytes());
+    f.wasted_usd = prices
+        .lookup(&cur.model)
+        .map(|p| wasted_usd(p, cur.provider, f.lost_tokens));
+}
+
+/// Lint every stream. Each request is compared with the previous request for the same
+/// model in the same stream.
+pub fn lint(streams: &[RequestStream], prices: &PriceTable) -> Report {
+    let mut findings = Vec::new();
+    let mut seen_warnings = HashSet::new();
+    let mut unpriced = BTreeSet::new();
+    let (mut requests, mut pairs) = (0, 0);
+    for stream in streams {
+        let mut last: HashMap<&str, &Request> = HashMap::new();
+        for cur in &stream.requests {
+            requests += 1;
+            let prev = last.insert(cur.model.as_str(), cur);
+            pairs += usize::from(prev.is_some());
+            let (mut found, outcome) = check(cur, prev);
+            price(&mut found, outcome, cur, prices);
+            for f in found {
+                if f.lost_tokens > 0 && f.wasted_usd.is_none() {
+                    unpriced.insert(f.model.clone());
+                }
+                let repeat = !f.explains_divergence && !seen_warnings.insert(f.dedupe_key());
+                if !(f.severity == Severity::Warning && repeat) {
+                    findings.push(f);
+                }
+            }
+        }
+    }
+    let totals = Totals {
+        errors: findings
+            .iter()
+            .filter(|f| f.severity == Severity::Error)
+            .count(),
+        warnings: findings
+            .iter()
+            .filter(|f| f.severity == Severity::Warning)
+            .count(),
+        lost_tokens: findings.iter().map(|f| f.lost_tokens).sum(),
+        wasted_usd: (findings.iter().filter_map(|f| f.wasted_usd).sum::<f64>() * 1e6).round() / 1e6,
+        unpriced_models: unpriced.into_iter().collect(),
+    };
+    Report {
+        version: env!("CARGO_PKG_VERSION").to_string(),
+        prices: PriceInfo {
+            version: prices.version.clone(),
+            source: prices.source.clone(),
+        },
+        requests,
+        pairs,
+        findings,
+        totals,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::domain::cost::ModelPrice;
+    use crate::domain::finding::RuleId;
+    use crate::domain::request::test_support::*;
+    use crate::domain::request::{Provider, SegmentKind};
+
+    fn prices() -> PriceTable {
+        PriceTable {
+            version: "test".into(),
+            source: "test".into(),
+            models: vec![ModelPrice {
+                id: "claude-sonnet-5-5".into(),
+                input: 2.0,
+                cache_write: 2.5,
+                cache_read: 0.1,
+                output: 10.0,
+            }],
+        }
+    }
+
+    fn req(id: &str, system: &str) -> Request {
+        let mut s = seg(SegmentKind::System, "system[0]", system);
+        s.breakpoint = true;
+        request(
+            id,
+            Provider::Anthropic,
+            vec![s, seg(SegmentKind::Message, "messages[0]", "q")],
+        )
+    }
+
+    #[test]
+    fn system_change_is_priced() {
+        let stream = RequestStream {
+            name: "s".into(),
+            requests: vec![req("1", &"x".repeat(4000)), req("2", &"y".repeat(4000))],
+        };
+        let report = lint(&[stream], &prices());
+        assert_eq!((report.requests, report.pairs), (2, 1));
+        assert_eq!(report.findings.len(), 1);
+        let f = &report.findings[0];
+        assert_eq!(f.rule, RuleId::SystemChanged);
+        assert_eq!(f.lost_tokens, 1000);
+        assert!((f.wasted_usd.unwrap_or_default() - 0.0024).abs() < 1e-9);
+        assert_eq!(report.worst(), Some(Severity::Error));
+    }
+
+    #[test]
+    fn repeated_unconfirmed_warning_is_reported_once() {
+        let stream = RequestStream {
+            name: "s".into(),
+            requests: vec![
+                req("1", "Docs as of 2025-01-01."),
+                req("2", "Docs as of 2025-01-01."),
+            ],
+        };
+        let report = lint(&[stream], &prices());
+        assert_eq!(report.findings.len(), 1);
+        assert_eq!(report.totals.warnings, 1);
+    }
+
+    #[test]
+    fn unexplained_loss_falls_back_to_prefix_changed() {
+        let mut a = req("1", "same");
+        a.segments.insert(0, tool("x"));
+        let mut b = req("2", "same");
+        b.segments.insert(0, tool("y"));
+        let stream = RequestStream {
+            name: "s".into(),
+            requests: vec![a, b],
+        };
+        let report = lint(&[stream], &prices());
+        assert_eq!(report.findings.len(), 1);
+        assert_eq!(report.findings[0].rule, RuleId::PrefixChanged);
+        assert!(report.findings[0].lost_tokens > 0);
+    }
+}
