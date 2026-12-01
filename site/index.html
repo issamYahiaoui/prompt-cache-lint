@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Thrift: prompt-cache-lint</title>
+<meta name="description" content="Find what breaks your prompt cache, offline, in CI, and put a price on it.">
+<link rel="icon" href="logo-light.svg" type="image/svg+xml">
+<style>
+  :root { --bg: #ffffff; --fg: #1f2328; --muted: #57606a; --accent: #1f9d6b; --code: #f6f8fa; --line: #d0d7de; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0d1117; --fg: #e6edf3; --muted: #9da7b3; --code: #161b22; --line: #30363d; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
+  main { max-width: 880px; margin: 0 auto; padding: 32px 16px 64px; }
+  header { display: flex; gap: 16px; align-items: center; border-left: 6px solid var(--accent); padding-left: 16px; }
+  header img { width: 56px; height: 56px; }
+  h1 { margin: 0; font-size: 2.2rem; }
+  .pitch { margin: 0; color: var(--muted); }
+  h2 { margin-top: 2.2rem; font-size: 1.25rem; }
+  img.demo, video { width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line); }
+  pre { background: var(--code); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; font-size: 0.9rem; }
+  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
+  table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  a { color: var(--accent); }
+  .logo-dark { display: none; }
+  @media (prefers-color-scheme: dark) { .logo-light { display: none; } .logo-dark { display: inline; } }
+  footer { margin-top: 48px; color: var(--muted); font-size: 0.9rem; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <img class="logo-light" src="logo-light.svg" alt="">
+    <img class="logo-dark" src="logo-dark.svg" alt="">
+    <div>
+      <h1>Thrift</h1>
+      <p class="pitch">Find what breaks your prompt cache, offline, in CI, and put a price on it. Version __VERSION__.</p>
+    </div>
+  </header>
+
+  <h2>Demo</h2>
+  <img class="demo" src="demo.gif" alt="prompt-cache-lint reporting a tool reorder and a changing timestamp, with the changed bytes and the cached tokens lost">
+
+  <h2>Walkthrough (2 minutes)</h2>
+  <video src="walkthrough.mp4" poster="demo.png" controls preload="metadata"></video>
+
+  <h2>Quickstart</h2>
+<pre><code>git clone https://github.com/issamYahiaoui/prompt-cache-lint && cd prompt-cache-lint
+cargo install --path . --locked
+prompt-cache-lint path/to/requests.jsonl</code></pre>
+
+  <h2>Rules</h2>
+  <table>
+    <tr><th>Rule</th><th>What breaks the cache</th></tr>
+    <tr><td><code>volatile-early</code></td><td>A timestamp, date, UUID or request id in the tools or system prompt of an automatically cached request.</td></tr>
+    <tr><td><code>breakpoint-after-volatile</code></td><td>A <code>cache_control</code> breakpoint placed after such a value.</td></tr>
+    <tr><td><code>tool-order</code></td><td>The same tools sent in a different order.</td></tr>
+    <tr><td><code>system-changed</code></td><td>The system prompt edited between consecutive calls.</td></tr>
+    <tr><td><code>prefix-changed</code></td><td>Any other change inside the cached prefix, so every lost token is accounted for.</td></tr>
+  </table>
+
+  <h2>Sample report</h2>
+  <p>The broken fixtures, linted by this release: <a href="report.txt">text</a> · <a href="report.json">JSON</a>.</p>
+<pre><code>__REPORT__</code></pre>
+
+  <footer>MIT licensed. Part of a series of small, measured pieces of the agent stack.</footer>
+</main>
+</body>
+</html>

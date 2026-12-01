@@ -1,0 +1,115 @@
+name: Release
+
+# Runs only after CI has passed on main.
+on:
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: write
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push'
+    runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.semrel.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+      - name: Check out main at the tested commit
+        run: git checkout -B main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+      - name: Baseline tag so versions start below 1.0.0
+        run: |
+          if [ -z "$(git tag --list 'v*')" ]; then
+            git tag v0.0.0 "$(git rev-list --max-parents=0 HEAD | tail -1)"
+            git push origin v0.0.0
+          fi
+      - name: Demo tooling (vhs, ttyd, ffmpeg)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ttyd ffmpeg jq
+          go install github.com/charmbracelet/vhs@v0.12.1
+          echo "$HOME/go/bin" >> "$GITHUB_PATH"
+      - name: semantic-release
+        id: semrel
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: >
+          npx --yes
+          -p semantic-release@26.0.1
+          -p @semantic-release/changelog@7.0.0
+          -p @semantic-release/exec@7.1.0
+          -p @semantic-release/git@11.0.1
+          -p @semantic-release/github@12.0.11
+          -p conventional-changelog-conventionalcommits@10.4.1
+          semantic-release
+      # Registry publishing is configured but disabled while the repository is private
+      # (STANDARDS 4.14). Enable by removing `if: false` and `publish = false` in Cargo.toml.
+      - name: Publish to crates.io (disabled)
+        if: false
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+        run: cargo publish --locked
+
+  deploy:
+    needs: release
+    if: needs.release.outputs.version != ''
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.release.outputs.version }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: v${{ needs.release.outputs.version }}
+      - name: Skip without Cloudflare secrets
+        id: secrets
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::notice title=Deploy skipped::CLOUDFLARE_API_TOKEN or CLOUDFLARE_ACCOUNT_ID is not set."
+            echo "present=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          fi
+      - uses: actions/setup-node@v4
+        if: steps.secrets.outputs.present == 'true'
+        with:
+          node-version: "22"
+      - name: Build site
+        if: steps.secrets.outputs.present == 'true'
+        run: make site
+      - name: Deploy to Cloudflare Workers (static assets)
+        id: deploy
+        if: steps.secrets.outputs.present == 'true'
+        run: |
+          npx --yes wrangler@4.170.0 deploy | tee deploy.log
+          url="$(grep -oE 'https://[a-zA-Z0-9.-]+\.workers\.dev' deploy.log | head -1)"
+          test -n "$url"
+          echo "url=$url" >> "$GITHUB_OUTPUT"
+      - name: Smoke test
+        if: steps.secrets.outputs.present == 'true'
+        env:
+          URL: ${{ steps.deploy.outputs.url }}
+        run: scripts/smoke_test.sh "$URL"
+      - name: Report a failed smoke test on the release
+        if: failure() && steps.secrets.outputs.present == 'true'
+        run: |
+          gh release view "v$VERSION" --json body -q .body > notes.md
+          printf '\n\n> [!WARNING]\n> Deploy or smoke test failed: %s\n' "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" >> notes.md
+          gh release edit "v$VERSION" --notes-file notes.md
