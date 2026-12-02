@@ -1,3 +1,10 @@
+## [0.2.0](https://github.com/issamYahiaoui/prompt-cache-lint/compare/v0.1.0...v0.2.0) (2026-12-02)
+
+### Features
+
+* count no cache loss below a model's minimum cacheable length ([a1a9a9e](https://github.com/issamYahiaoui/prompt-cache-lint/commit/a1a9a9eb8dddc960bd41803b081d7d1fe3a56ece))
+* **prices:** minimum cacheable lengths in the 2026-12-02 table ([4de1485](https://github.com/issamYahiaoui/prompt-cache-lint/commit/4de1485e8165a8355828560280c8cfc2540e587a))
+
 ## [0.1.0](https://github.com/issamYahiaoui/prompt-cache-lint/compare/v0.0.0...v0.1.0) (2026-12-01)
 
 ### Features
