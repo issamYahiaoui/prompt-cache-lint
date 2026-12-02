@@ -14,6 +14,10 @@ pub struct ModelPrice {
     pub cache_write: f64,
     pub cache_read: f64,
     pub output: f64,
+    /// Shortest prompt prefix, in tokens, the provider caches for this model. Shorter
+    /// prefixes are never cached, so a change inside them loses nothing.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub min_cache_tokens: Option<u64>,
 }
 
 /// A dated, versioned price table.
@@ -27,6 +31,13 @@ pub struct PriceTable {
 }
 
 impl PriceTable {
+    /// Minimum cacheable prefix for `model` in tokens; 0 when unknown or unpriced.
+    pub fn min_cache_tokens(&self, model: &str) -> u64 {
+        self.lookup(model)
+            .and_then(|p| p.min_cache_tokens)
+            .unwrap_or(0)
+    }
+
     /// Exact id, or the longest id that prefixes `model` followed by `-`.
     pub fn lookup(&self, model: &str) -> Option<&ModelPrice> {
         self.models
@@ -66,6 +77,7 @@ mod tests {
             cache_write: input * 1.25,
             cache_read: input / 10.0,
             output: input * 5.0,
+            min_cache_tokens: None,
         };
         PriceTable {
             version: "2026-12-01".into(),

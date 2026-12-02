@@ -128,7 +128,7 @@ pub(crate) mod test_support {
     pub fn run(rule: &dyn Rule, prev: Option<&Request>, cur: &Request) -> Vec<Finding> {
         let divergence = prev.and_then(|p| diverge(p, cur));
         let outcome = prev.map_or_else(CacheOutcome::default, |p| {
-            analyse(p, cur, divergence.as_ref())
+            analyse(p, cur, divergence.as_ref(), 0)
         });
         let offsets = cur.offsets();
         let volatile: Vec<VolatileMatch> = cur

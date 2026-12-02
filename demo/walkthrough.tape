@@ -81,7 +81,7 @@ Type "clear"
 Enter
 Type "# 7. Prices come from a dated table in the repo. Bring your own with --prices."
 Enter
-Type "jq '{version, source, first: .models[0]}' prices/2026-12-01.json"
+Type "jq '{version, source, first: .models[0]}' prices/2026-12-02.json"
 Enter
 Sleep 7s
 

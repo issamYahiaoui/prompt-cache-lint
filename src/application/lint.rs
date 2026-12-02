@@ -58,11 +58,14 @@ fn volatile_of(r: &Request) -> Vec<VolatileMatch> {
         .collect()
 }
 
-fn check(cur: &Request, prev: Option<&Request>) -> (Vec<Finding>, CacheOutcome) {
+fn check(cur: &Request, prev: Option<&Request>, min_tokens: u64) -> (Vec<Finding>, CacheOutcome) {
     let divergence = prev.and_then(|p| diverge(p, cur));
-    let outcome = prev.map_or_else(CacheOutcome::default, |p| {
-        analyse(p, cur, divergence.as_ref())
-    });
+    let outcome_with = |min| {
+        prev.map_or_else(CacheOutcome::default, |p| {
+            analyse(p, cur, divergence.as_ref(), min)
+        })
+    };
+    let outcome = outcome_with(min_tokens);
     let volatile = volatile_of(cur);
     let ctx = RuleContext {
         cur,
@@ -75,7 +78,19 @@ fn check(cur: &Request, prev: Option<&Request>) -> (Vec<Finding>, CacheOutcome) 
     if outcome.lost_bytes() > 0 && !findings.iter().any(|f| f.explains_divergence) {
         findings.extend(prefix_changed(&ctx));
     }
+    if outcome.lost_bytes() == 0 && min_tokens > 0 && outcome_with(0).lost_bytes() > 0 {
+        note_below_minimum(&mut findings, min_tokens);
+    }
     (findings, outcome)
+}
+
+/// The change hit a prefix too short to be cached, so the finding stands but costs nothing.
+fn note_below_minimum(findings: &mut [Finding], min_tokens: u64) {
+    if let Some(f) = findings.iter_mut().find(|f| f.explains_divergence) {
+        f.message.push_str(&format!(
+            "; no tokens lost: the cached prefix is below the model's {min_tokens}-token minimum"
+        ));
+    }
 }
 
 /// Put the lost tokens and their price on the finding that explains the divergence.
@@ -102,7 +117,7 @@ pub fn lint(streams: &[RequestStream], prices: &PriceTable) -> Report {
             requests += 1;
             let prev = last.insert(cur.model.as_str(), cur);
             pairs += usize::from(prev.is_some());
-            let (mut found, outcome) = check(cur, prev);
+            let (mut found, outcome) = check(cur, prev, prices.min_cache_tokens(&cur.model));
             price(&mut found, outcome, cur, prices);
             for f in found {
                 if f.lost_tokens > 0 && f.wasted_usd.is_none() {
@@ -159,6 +174,7 @@ mod tests {
                 cache_write: 2.5,
                 cache_read: 0.1,
                 output: 10.0,
+                min_cache_tokens: Some(512),
             }],
         }
     }
@@ -205,9 +221,9 @@ mod tests {
 
     #[test]
     fn unexplained_loss_falls_back_to_prefix_changed() {
-        let mut a = req("1", "same");
+        let mut a = req("1", &"same ".repeat(500));
         a.segments.insert(0, tool("x"));
-        let mut b = req("2", "same");
+        let mut b = req("2", &"same ".repeat(500));
         b.segments.insert(0, tool("y"));
         let stream = RequestStream {
             name: "s".into(),
@@ -217,5 +233,21 @@ mod tests {
         assert_eq!(report.findings.len(), 1);
         assert_eq!(report.findings[0].rule, RuleId::PrefixChanged);
         assert!(report.findings[0].lost_tokens > 0);
+    }
+
+    #[test]
+    fn change_below_minimum_cacheable_length_loses_nothing() {
+        let stream = RequestStream {
+            name: "s".into(),
+            requests: vec![req("1", &"x".repeat(2000)), req("2", &"y".repeat(2000))],
+        };
+        let report = lint(&[stream], &prices());
+        assert_eq!(report.findings.len(), 1);
+        let f = &report.findings[0];
+        assert_eq!(f.rule, RuleId::SystemChanged);
+        assert_eq!(f.lost_tokens, 0);
+        assert_eq!(f.wasted_usd, Some(0.0));
+        assert!(f.message.contains("512-token minimum"), "{}", f.message);
+        assert_eq!(report.totals.lost_tokens, 0);
     }
 }
