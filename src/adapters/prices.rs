@@ -5,7 +5,7 @@ use std::path::Path;
 use crate::domain::cost::PriceTable;
 
 /// The table shipped with this version. Update it with `prices/README.md`.
-const BUILTIN: &str = include_str!("../../prices/2026-12-01.json");
+const BUILTIN: &str = include_str!("../../prices/2026-12-02.json");
 
 #[derive(Debug, thiserror::Error)]
 pub enum PriceError {
@@ -53,7 +53,10 @@ mod tests {
     #[test]
     fn builtin_table_is_valid_and_dated() {
         let t = builtin();
-        assert_eq!(t.version, "2026-12-01");
+        assert_eq!(t.version, "2026-12-02");
+        assert_eq!(t.min_cache_tokens("claude-sonnet-5-5"), 512);
+        assert_eq!(t.min_cache_tokens("claude-haiku-4-5-20251001"), 4096);
+        assert!(t.models.iter().all(|m| m.min_cache_tokens.is_some()));
         assert!(t.lookup("claude-sonnet-5-5").is_some());
         assert!(
             t.models

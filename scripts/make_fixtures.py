@@ -53,3 +53,11 @@ jsonl("fixtures/broken/system-changed.jsonl", [
 jsonl("fixtures/broken/breakpoint-after-volatile.jsonl", [
     anthropic(POLICY + f"\nSession: {sid}", c) for sid, c in (
         ("7f9c2ba4-e88f-4d2a-9b1c-1f2e3d4c5b6a", c1), ("0b8e1f3a-2c4d-4e6f-8a9b-0c1d2e3f4a5b", c2))])
+
+# short: the system prompt changes, but the prefix is below the 512-token minimum Sonnet 5.5
+# caches, so the change costs nothing
+import os
+os.makedirs("fixtures/short", exist_ok=True)
+SHORT = "You are the support assistant for a hardware store. Answer in at most four sentences."
+jsonl("fixtures/short/system-changed.jsonl", [
+    anthropic(SHORT, c1, []), anthropic(SHORT.replace("four", "three"), c2, [])])

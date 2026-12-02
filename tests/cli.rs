@@ -124,3 +124,19 @@ fn custom_price_table_is_used() {
     assert_eq!(report["prices"]["version"], "custom-1");
     assert_eq!(report["totals"]["unpriced_models"][0], "claude-sonnet-5-5");
 }
+
+#[test]
+fn change_below_minimum_cacheable_length_loses_no_tokens() {
+    let (report, code) = json_report("fixtures/short/system-changed.jsonl");
+    assert_eq!(code, 1);
+    assert_eq!(rules(&report, "error"), vec!["system-changed".to_string()]);
+    assert_eq!(report["totals"]["lost_tokens"], 0);
+    assert_eq!(report["totals"]["wasted_usd"], 0.0);
+    assert_eq!(report["findings"][0]["lost_tokens"], 0);
+    assert!(
+        report["findings"][0]["message"]
+            .as_str()
+            .expect("message")
+            .contains("512-token minimum")
+    );
+}
