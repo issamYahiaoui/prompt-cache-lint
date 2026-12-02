@@ -1,6 +1,6 @@
 # 2. How cache reuse and wasted spend are estimated
 
-Date: 2026-12-01. Status: accepted.
+Date: 2026-12-01, amended 2026-12-02. Status: accepted.
 
 ## Context
 
@@ -24,6 +24,11 @@ to estimate what a request should have read from cache and what it lost.
   caching: the expected hit is the previous prompt (same conversation) or its tools and
   system region (otherwise); the actual hit is the shared prefix.
 - Tokens are estimated as bytes / 4, rounded up. No tokenizer is shipped.
+- A prefix shorter than the model's minimum cacheable length (`min_cache_tokens` in the
+  price table) is never cached: a breakpoint below it is not a candidate hit, and an
+  automatically cached prefix below it counts as zero. A change inside such a prefix
+  still raises its finding, with no lost tokens and a note saying why. Models without a
+  minimum in the table use none.
 - A lost token costs `cache_write - cache_read` with explicit caching (a miss rewrites the
   cache) and `input - cache_read` with automatic caching. Totals are per observed request;
   nothing is extrapolated.
@@ -33,5 +38,6 @@ to estimate what a request should have read from cache and what it lost.
 ## Consequences
 
 Numbers are estimates with stated rules, good for ranking problems and for CI gates, not
-for invoicing. Minimum cacheable lengths, the 1-hour cache, cache lookback windows and
-OpenAI's 128-token granularity are not modelled yet (see `BACKLOG.md`).
+for invoicing. The 1-hour cache, cache lookback windows and
+OpenAI's 128-token granularity are not modelled yet (see `BACKLOG.md`). Because tokens are estimated from bytes, a prompt
+close to its minimum may be judged on the wrong side of it.
