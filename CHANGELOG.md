@@ -1,3 +1,10 @@
+## [0.3.1](https://github.com/issamYahiaoui/prompt-cache-lint/compare/v0.3.0...v0.3.1) (2026-12-03)
+
+### Bug Fixes
+
+* **release:** keep the playground lock file on the released version ([70a89e0](https://github.com/issamYahiaoui/prompt-cache-lint/commit/70a89e04e8e6505f67695ee1adf4ed59bec4fd7f))
+* **site:** align the dropdown arrow and give chips a control border ([b21d306](https://github.com/issamYahiaoui/prompt-cache-lint/commit/b21d306a658a4d1e830387c5fb9d41e6060be2e7))
+
 ## [0.3.0](https://github.com/issamYahiaoui/prompt-cache-lint/compare/v0.2.0...v0.3.0) (2026-12-03)
 
 ### Features
