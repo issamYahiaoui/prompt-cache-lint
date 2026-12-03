@@ -1,3 +1,11 @@
+## [0.3.0](https://github.com/issamYahiaoui/prompt-cache-lint/compare/v0.2.0...v0.3.0) (2026-12-03)
+
+### Features
+
+* **playground:** compile the lint use case to WebAssembly ([635d4eb](https://github.com/issamYahiaoui/prompt-cache-lint/commit/635d4eb3f300e5938a838b172300d4fac534b3cf))
+* **playground:** try Thrift in the browser at /playground/ ([e0d8737](https://github.com/issamYahiaoui/prompt-cache-lint/commit/e0d8737d0fc13d10105b5b5455506c6e7cab7808))
+* **site:** black and white design for every page ([0e96406](https://github.com/issamYahiaoui/prompt-cache-lint/commit/0e964067a2847c6f4d34da93b66316d49c45cdcd))
+
 ## [0.2.0](https://github.com/issamYahiaoui/prompt-cache-lint/compare/v0.1.0...v0.2.0) (2026-12-02)
 
 ### Features
