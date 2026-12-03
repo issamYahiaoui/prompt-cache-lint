@@ -1,19 +1,46 @@
 #!/usr/bin/env bash
-# Assemble site/dist for Cloudflare: page, demo, walkthrough and a sample report.
-# Expects `prompt-cache-lint` on PATH (`make site` arranges that).
+# Assemble site/dist for Cloudflare: docs page, playground (WebAssembly), demo,
+# walkthrough and a sample report. Expects `prompt-cache-lint` on PATH and the
+# wasm32-unknown-unknown target installed (`make site` arranges both).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 out=site/dist
-rm -rf "$out" && mkdir -p "$out"
-cp site/404.html assets/logo-light.svg assets/logo-dark.svg assets/demo.gif assets/demo.png docs/walkthrough.mp4 "$out/"
+rm -rf "$out" && mkdir -p "$out/playground/presets"
+
+cp -R site/fonts "$out/"
+cp site/ink.css site/ink.js site/thrift.css site/site.js site/favicon.svg "$out/"
+cp assets/demo.gif assets/demo.png docs/walkthrough.mp4 "$out/"
+cp site/playground/playground.js "$out/playground/"
+
+# Playground examples, served as files and loaded on click.
+for name in tool-order system-changed volatile-early; do
+  cp "fixtures/broken/$name.jsonl" "$out/playground/presets/"
+done
+cp fixtures/clean/anthropic-conversation.jsonl "$out/playground/presets/clean.jsonl"
+
+cargo build --quiet --release --locked --manifest-path playground/Cargo.toml --target wasm32-unknown-unknown
+cp playground/target/wasm32-unknown-unknown/release/thrift_playground.wasm "$out/playground/thrift.wasm"
+
 prompt-cache-lint fixtures/broken --no-color --fail-on never > "$out/report.txt"
 prompt-cache-lint fixtures/broken --format json --fail-on never > "$out/report.json"
 version="$(prompt-cache-lint --version | awk '{print $2}')"
-python3 - "$out" "$version" <<'PY'
+prices="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["prices"]["version"])' "$out/report.json")"
+
+python3 - "$out" "$version" "$prices" <<'PY'
 import html, sys
-out, version = sys.argv[1], sys.argv[2]
-page = open("site/index.html", encoding="utf-8").read()
-report = html.escape(open(f"{out}/report.txt", encoding="utf-8").read())
-open(f"{out}/index.html", "w", encoding="utf-8").write(page.replace("__VERSION__", version).replace("__REPORT__", report))
+out, version, prices = sys.argv[1:4]
+read = lambda path: open(path, encoding="utf-8").read()
+fill = {
+    "__VERSION__": version,
+    "__PRICES__": prices,
+    "__REPORT__": html.escape(read(f"{out}/report.txt")),
+    "__REPORT_JSON__": html.escape(read(f"{out}/report.json")),
+    "__DEFAULT__": html.escape(read(f"{out}/playground/presets/tool-order.jsonl")),
+}
+for page in ["index.html", "404.html", "playground/index.html"]:
+    text = read(f"site/{page}")
+    for key, value in fill.items():
+        text = text.replace(key, value)
+    open(f"{out}/{page}", "w", encoding="utf-8").write(text)
 PY
 echo "site built in $out"

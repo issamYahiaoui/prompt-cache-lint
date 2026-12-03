@@ -93,7 +93,10 @@ jobs:
           node-version: "22"
       - name: Build site
         if: steps.secrets.outputs.present == 'true'
-        run: make site
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup target add wasm32-unknown-unknown
+          make site
       - name: Deploy to Cloudflare Workers (static assets)
         id: deploy
         if: steps.secrets.outputs.present == 'true'
@@ -107,6 +110,16 @@ jobs:
         env:
           URL: ${{ steps.deploy.outputs.url }}
         run: scripts/smoke_test.sh "$URL"
+      - name: Drive the live playground
+        if: steps.secrets.outputs.present == 'true'
+        working-directory: e2e
+        env:
+          BASE_URL: ${{ steps.deploy.outputs.url }}
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+          pnpm exec playwright test --trace off
       - name: Report a failed smoke test on the release
         if: failure() && steps.secrets.outputs.present == 'true'
         run: |

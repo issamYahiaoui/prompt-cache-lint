@@ -3,70 +3,116 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>try { const t = localStorage.theme; if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch {}</script>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/ink.css">
+<link rel="stylesheet" href="/thrift.css">
+<script src="/ink.js" defer></script>
 <title>Thrift: prompt-cache-lint</title>
 <meta name="description" content="Find what breaks your prompt cache, offline, in CI, and put a price on it.">
-<link rel="icon" href="logo-light.svg" type="image/svg+xml">
-<style>
-  :root { --bg: #ffffff; --fg: #1f2328; --muted: #57606a; --accent: #1f9d6b; --code: #f6f8fa; --line: #d0d7de; }
-  @media (prefers-color-scheme: dark) {
-    :root { --bg: #0d1117; --fg: #e6edf3; --muted: #9da7b3; --code: #161b22; --line: #30363d; }
-  }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", sans-serif; }
-  main { max-width: 880px; margin: 0 auto; padding: 32px 16px 64px; }
-  header { display: flex; gap: 16px; align-items: center; border-left: 6px solid var(--accent); padding-left: 16px; }
-  header img { width: 56px; height: 56px; }
-  h1 { margin: 0; font-size: 2.2rem; }
-  .pitch { margin: 0; color: var(--muted); }
-  h2 { margin-top: 2.2rem; font-size: 1.25rem; }
-  img.demo, video { width: 100%; height: auto; border-radius: 8px; border: 1px solid var(--line); }
-  pre { background: var(--code); border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; overflow-x: auto; font-size: 0.9rem; }
-  code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; }
-  table { border-collapse: collapse; width: 100%; font-size: 0.95rem; }
-  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  a { color: var(--accent); }
-  .logo-dark { display: none; }
-  @media (prefers-color-scheme: dark) { .logo-light { display: none; } .logo-dark { display: inline; } }
-  footer { margin-top: 48px; color: var(--muted); font-size: 0.9rem; }
-</style>
 </head>
 <body>
-<main>
-  <header>
-    <img class="logo-light" src="logo-light.svg" alt="">
-    <img class="logo-dark" src="logo-dark.svg" alt="">
-    <div>
-      <h1>Thrift</h1>
-      <p class="pitch">Find what breaks your prompt cache, offline, in CI, and put a price on it. Version __VERSION__.</p>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/">Thrift</a>
+    <nav aria-label="Elsewhere">
+      <a data-keep href="https://agent-stack.mr-issam-yahiaoui.workers.dev">All projects</a>
+      <a data-keep href="https://github.com/issamYahiaoui/prompt-cache-lint">GitHub</a>
+    </nav>
+    <button class="theme" type="button" aria-label="Light theme"></button>
+  </div>
+</header>
+<main id="main" class="wrap">
+  <section class="hero">
+    <div class="head">
+      <h1>Find what breaks your prompt cache</h1>
+      <p class="lead">Thrift reads recorded LLM requests, offline, and reports every change that made the provider re-read a cached prefix: the exact bytes, the tokens lost and the estimated cost.</p>
     </div>
-  </header>
+    <div class="actions">
+      <a class="btn arrow" href="/playground/">Try it in your browser</a>
+      <a class="btn outline" href="#quickstart">Install the CLI</a>
+    </div>
+  </section>
 
-  <h2>Demo</h2>
-  <img class="demo" src="demo.gif" alt="prompt-cache-lint reporting a tool reorder and a changing timestamp, with the changed bytes and the cached tokens lost">
+  <section class="sec" aria-labelledby="demo">
+    <div class="head">
+      <h2 id="demo">Demo</h2>
+      <p class="muted">The CLI on two broken request logs: a tool reorder and a timestamp in the system prompt. A two-minute walkthrough follows below.</p>
+    </div>
+    <figure class="block">
+      <figcaption>prompt-cache-lint fixtures/broken<button class="icon pause" type="button" data-demo aria-label="Pause the demo" hidden></button></figcaption>
+      <img id="demo-image" src="/demo.gif" data-still="/demo.png" width="1200" height="640" alt="prompt-cache-lint reporting a tool reorder and a changing timestamp, with the changed bytes and the cached tokens lost">
+    </figure>
+  </section>
 
-  <h2>Walkthrough (2 minutes)</h2>
-  <video src="walkthrough.mp4" poster="demo.png" controls preload="metadata"></video>
+  <section class="sec" aria-labelledby="walkthrough">
+    <div class="head">
+      <h2 id="walkthrough">Walkthrough</h2>
+      <p class="muted">Two minutes, end to end: lint a log, read a finding, fix it, and gate a pull request.</p>
+    </div>
+    <figure class="block">
+      <figcaption>walkthrough.mp4</figcaption>
+      <video src="/walkthrough.mp4" poster="/demo.png" controls preload="metadata"></video>
+    </figure>
+  </section>
 
-  <h2>Quickstart</h2>
-<pre><code>git clone https://github.com/issamYahiaoui/prompt-cache-lint && cd prompt-cache-lint
+  <section class="sec" aria-labelledby="quickstart">
+    <div class="head">
+      <h2 id="quickstart">Quickstart</h2>
+      <p class="muted">One static binary. Point it at JSON request logs, JSON Lines or recorded tapes.</p>
+    </div>
+    <figure class="block">
+      <figcaption>shell</figcaption>
+<pre><code data-lang="sh">git clone https://github.com/issamYahiaoui/prompt-cache-lint && cd prompt-cache-lint
 cargo install --path . --locked
 prompt-cache-lint path/to/requests.jsonl</code></pre>
+    </figure>
+  </section>
 
-  <h2>Rules</h2>
-  <table>
-    <tr><th>Rule</th><th>What breaks the cache</th></tr>
-    <tr><td><code>volatile-early</code></td><td>A timestamp, date, UUID or request id in the tools or system prompt of an automatically cached request.</td></tr>
-    <tr><td><code>breakpoint-after-volatile</code></td><td>A <code>cache_control</code> breakpoint placed after such a value.</td></tr>
-    <tr><td><code>tool-order</code></td><td>The same tools sent in a different order.</td></tr>
-    <tr><td><code>system-changed</code></td><td>The system prompt edited between consecutive calls.</td></tr>
-    <tr><td><code>prefix-changed</code></td><td>Any other change inside the cached prefix, so every lost token is accounted for.</td></tr>
-  </table>
+  <section class="sec" aria-labelledby="rules">
+    <div class="head">
+      <h2 id="rules">Rules</h2>
+      <p class="muted">Each finding names the request, the segment and the bytes that changed.</p>
+    </div>
+    <figure class="block">
+      <figcaption>Five rules</figcaption>
+      <div class="scroll">
+        <table class="data">
+          <thead><tr><th scope="col">Rule</th><th scope="col">Severity</th><th scope="col">What breaks the cache</th></tr></thead>
+          <tbody>
+            <tr><td><code>volatile-early</code></td><td>error or warning</td><td>A timestamp, date, UUID or request id in the tools or system prompt of an automatically cached request.</td></tr>
+            <tr><td><code>breakpoint-after-volatile</code></td><td>error or warning</td><td>A <code>cache_control</code> breakpoint placed after such a value.</td></tr>
+            <tr><td><code>tool-order</code></td><td>error</td><td>The same tools sent in a different order.</td></tr>
+            <tr><td><code>system-changed</code></td><td>error</td><td>The system prompt edited between consecutive calls.</td></tr>
+            <tr><td><code>prefix-changed</code></td><td>warning</td><td>Any other change inside the cached prefix, so every lost token is accounted for.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </figure>
+  </section>
 
-  <h2>Sample report</h2>
-  <p>The broken fixtures, linted by this release: <a href="report.txt">text</a> · <a href="report.json">JSON</a>.</p>
-<pre><code>__REPORT__</code></pre>
-
-  <footer>MIT licensed. Part of a series of small, measured pieces of the agent stack.</footer>
+  <section class="sec" aria-labelledby="report">
+    <div class="head">
+      <h2 id="report">Sample report</h2>
+      <p class="muted">The broken fixtures, linted by this release. Download the <a href="/report.txt">text</a> or the <a href="/report.json">JSON</a>.</p>
+    </div>
+    <figure class="block">
+      <figcaption>report.txt</figcaption>
+<pre class="wrapped"><code>__REPORT__</code></pre>
+    </figure>
+    <figure class="block">
+      <figcaption>report.json</figcaption>
+<pre class="json">__REPORT_JSON__</pre>
+    </figure>
+  </section>
 </main>
+<footer class="foot">
+  <div class="wrap">
+    <span>Thrift __VERSION__. MIT licensed.</span>
+    <a href="https://github.com/issamYahiaoui/prompt-cache-lint/blob/main/CHANGELOG.md">Changelog</a>
+  </div>
+</footer>
+<script src="/site.js" defer></script>
 </body>
 </html>
