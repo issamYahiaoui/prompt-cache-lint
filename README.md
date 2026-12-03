@@ -12,7 +12,7 @@ Find what breaks your prompt cache, offline, in CI, and put a price on it.
 <img src="assets/demo.gif" alt="prompt-cache-lint reporting a tool reorder and a changing timestamp, each with the changed bytes, the cached tokens lost and the estimated cost" width="100%">
 
 Walkthrough video (2 minutes): [`docs/walkthrough.mp4`](docs/walkthrough.mp4). Still image: [`assets/demo.png`](assets/demo.png).
-Live site: `https://prompt-cache-lint.<account>.workers.dev`, deployed by the release workflow once the Cloudflare secrets are set.
+Live site: [prompt-cache-lint.mr-issam-yahiaoui.workers.dev](https://prompt-cache-lint.mr-issam-yahiaoui.workers.dev), deployed by the release workflow.
 
 ## Quickstart
 
