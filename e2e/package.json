@@ -1,0 +1,13 @@
+{
+  "name": "thrift-site-tests",
+  "private": true,
+  "type": "module",
+  "description": "Browser tests for the Thrift site and playground: against site/dist locally, or a deployed URL with BASE_URL.",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0"
+  },
+  "packageManager": "pnpm@10.28.0"
+}

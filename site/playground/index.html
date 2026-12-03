@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<script>try { const t = localStorage.theme; if (t === "light" || t === "dark") document.documentElement.dataset.theme = t; } catch {}</script>
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/ink.css">
+<link rel="stylesheet" href="/thrift.css">
+<script src="/ink.js" defer></script>
+<title>Playground: Thrift</title>
+<meta name="description" content="Paste recorded LLM requests and see what breaks the prompt cache, with the changed bytes and the estimated cost. Runs in your browser.">
+<script type="module" src="/playground/playground.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="/">Thrift</a>
+    <nav aria-label="Elsewhere">
+      <a data-keep href="https://agent-stack.mr-issam-yahiaoui.workers.dev">All projects</a>
+      <a data-keep href="https://github.com/issamYahiaoui/prompt-cache-lint">GitHub</a>
+    </nav>
+    <button class="theme" type="button" aria-label="Light theme"></button>
+  </div>
+</header>
+<main id="main" class="wrap">
+  <section class="hero">
+    <div class="head">
+      <h1>Playground</h1>
+      <p class="lead">Paste two or more recorded requests and see what breaks the prompt cache, with the changed bytes and the estimated cost. Thrift __VERSION__ runs here as WebAssembly: nothing you paste leaves this page or is stored.</p>
+    </div>
+  </section>
+
+  <section class="sec play" aria-label="Playground">
+    <form class="stack" id="form">
+      <div class="field">
+        <span class="label" id="presets-label">Examples</span>
+        <div class="chips" role="group" aria-labelledby="presets-label">
+          <button class="chip" type="button" data-preset="tool-order" aria-pressed="true">Tool order</button>
+          <button class="chip" type="button" data-preset="system-changed" aria-pressed="false">System prompt</button>
+          <button class="chip" type="button" data-preset="volatile-early" aria-pressed="false">Timestamp</button>
+          <button class="chip" type="button" data-preset="clean" aria-pressed="false">Clean</button>
+        </div>
+      </div>
+      <div class="field">
+        <label for="requests">Requests: JSON Lines, a JSON array or a tape</label>
+        <textarea class="textarea requests" id="requests" spellcheck="false" autocomplete="off" autocapitalize="off">__DEFAULT__</textarea>
+      </div>
+      <div class="controls">
+        <div class="field">
+          <label for="provider">API</label>
+          <select class="select" id="provider">
+            <option value="0">Detect per request</option>
+            <option value="1">Anthropic Messages</option>
+            <option value="2">OpenAI Chat Completions</option>
+          </select>
+        </div>
+        <button class="btn" type="submit">Lint</button>
+      </div>
+      <p class="meta">Results update as you type. Costs use the built-in price table dated __PRICES__. Up to 1 MB of input; use the CLI for larger logs.</p>
+    </form>
+
+    <div class="stack" id="result" aria-live="polite">
+      <p class="note" id="status">Loading Thrift…</p>
+    </div>
+  </section>
+</main>
+<footer class="foot">
+  <div class="wrap">
+    <span>Thrift __VERSION__. MIT licensed.</span>
+    <a href="https://github.com/issamYahiaoui/prompt-cache-lint/blob/main/CHANGELOG.md">Changelog</a>
+  </div>
+</footer>
+</body>
+</html>

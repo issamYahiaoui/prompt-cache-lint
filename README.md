@@ -3,6 +3,8 @@
   <img src="assets/banner-dark.svg#gh-dark-mode-only" alt="Thrift: find what breaks your prompt cache" width="100%">
 </p>
 
+**[Try it in your browser](https://prompt-cache-lint.mr-issam-yahiaoui.workers.dev/playground/)**: paste recorded requests and see each finding with the changed bytes and the estimated cost. No install, no sign-up, no key.
+
 # 🧹 Thrift
 
 Find what breaks your prompt cache, offline, in CI, and put a price on it.
@@ -12,7 +14,7 @@ Find what breaks your prompt cache, offline, in CI, and put a price on it.
 <img src="assets/demo.gif" alt="prompt-cache-lint reporting a tool reorder and a changing timestamp, each with the changed bytes, the cached tokens lost and the estimated cost" width="100%">
 
 Walkthrough video (2 minutes): [`docs/walkthrough.mp4`](docs/walkthrough.mp4). Still image: [`assets/demo.png`](assets/demo.png).
-Live site: [prompt-cache-lint.mr-issam-yahiaoui.workers.dev](https://prompt-cache-lint.mr-issam-yahiaoui.workers.dev), deployed by the release workflow.
+Live site: [prompt-cache-lint.mr-issam-yahiaoui.workers.dev](https://prompt-cache-lint.mr-issam-yahiaoui.workers.dev), with the [playground](https://prompt-cache-lint.mr-issam-yahiaoui.workers.dev/playground/), deployed by the release workflow.
 
 ## Quickstart
 
@@ -120,6 +122,12 @@ flowchart LR
 Code layout: `src/domain` (pure logic), `src/application` (use case and ports),
 `src/adapters` (readers, prices, renderers), `src/cli`. Decisions are in [`docs/adr/`](docs/adr).
 
+The playground runs this same code in the browser: `playground/` compiles the readers,
+rules, price table and terminal report to WebAssembly, and `site/playground/` calls it on
+the text you paste. Nothing is sent to a server
+([ADR 6](docs/adr/0006-playground-webassembly.md)). `make site` builds the site,
+`make e2e` drives it in Chromium.
+
 ## Design decisions and tradeoffs
 
 - **Offline over live.** Thrift reads recordings, so it runs in CI with no keys and can
@@ -131,6 +139,8 @@ Code layout: `src/domain` (pure logic), `src/application` (use case and ports),
   boundary; automatic caching reuses any shared prefix.
 - **Cost on one finding per divergence.** Several rules can fire on a request; only the one
   that explains the first changed byte carries the lost tokens, so totals are not double counted.
+- **The playground is the real linter.** The browser page runs the Rust core as
+  WebAssembly rather than a JavaScript port, so its findings match the CLI byte for byte.
 - **Warnings without proof, errors with proof.** A lone timestamp is a warning; a timestamp
   that changed between two recorded calls is an error. CI fails on errors by default.
 

@@ -18,7 +18,8 @@ instrument.
 - Demos are VHS tapes in `demo/`: `demo.tape` (under 30 s) and `walkthrough.tape`
   (about 2 minutes, captions typed on screen).
 - The live surface is a static site on Workers static assets (`wrangler.jsonc`): the demo,
-  the walkthrough, and the report of the broken fixtures from that release. The deploy job
+  the walkthrough, the report of the broken fixtures from that release, and the playground
+  (ADR 6). The deploy job
   is skipped with a notice without Cloudflare secrets, and a failed smoke test is
   appended to the release notes.
 - crates.io publishing is written into the release workflow but disabled

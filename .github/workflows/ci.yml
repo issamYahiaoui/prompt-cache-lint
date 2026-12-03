@@ -43,6 +43,32 @@ jobs:
           set +e; $bin fixtures/broken; code=$?; set -e
           test "$code" -eq 1
 
+  site:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Toolchain and WebAssembly target
+        run: rustup show active-toolchain || rustup toolchain install; rustup target add wasm32-unknown-unknown
+      - name: Build the site and the playground
+        run: make site
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install test dependencies
+        working-directory: e2e
+        run: |
+          corepack enable
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+      - name: Smoke test the built site
+        run: |
+          (cd site/dist && python3 -m http.server 4174 --bind 127.0.0.1 &)
+          sleep 1
+          scripts/smoke_test.sh http://127.0.0.1:4174
+      - name: Playwright (default example, edited input, errors, themes)
+        working-directory: e2e
+        run: pnpm exec playwright test --trace off
+
   numbers:
     runs-on: ubuntu-24.04
     steps:
