@@ -25,6 +25,7 @@
           "CHANGELOG.md",
           "Cargo.toml",
           "Cargo.lock",
+          "playground/Cargo.lock",
           "assets/demo.gif",
           "assets/demo.png",
           "docs/walkthrough.mp4"
