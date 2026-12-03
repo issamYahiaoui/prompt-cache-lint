@@ -3,3 +3,4 @@
 /site/dist
 /node_modules
 __pycache__/
+/playground/target

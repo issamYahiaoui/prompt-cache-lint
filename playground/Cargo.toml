@@ -1,0 +1,27 @@
+# The lint use case compiled to WebAssembly for the browser playground on the live site.
+# A separate crate with its own lock file, so the CLI build and its dependency count are
+# unchanged. Build with `make wasm`.
+[package]
+name = "thrift-playground"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.88"
+license = "MIT"
+publish = false
+
+# Kept out of any parent workspace.
+[workspace]
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+prompt-cache-lint = { path = ".." }
+serde_json = "1.0.154"
+
+[profile.release]
+lto = true
+codegen-units = 1
+strip = true
+panic = "abort"
+opt-level = "s"
