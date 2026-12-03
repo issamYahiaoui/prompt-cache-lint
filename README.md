@@ -12,7 +12,7 @@ Find what breaks your prompt cache, offline, in CI, and put a price on it.
 <img src="assets/demo.gif" alt="prompt-cache-lint reporting a tool reorder and a changing timestamp, each with the changed bytes, the cached tokens lost and the estimated cost" width="100%">
 
 Walkthrough video (2 minutes): [`docs/walkthrough.mp4`](docs/walkthrough.mp4). Still image: [`assets/demo.png`](assets/demo.png).
-Live site: `https://prompt-cache-lint.<account>.workers.dev`, deployed by the release workflow once the Cloudflare secrets are set.
+Live site: [prompt-cache-lint.mr-issam-yahiaoui.workers.dev](https://prompt-cache-lint.mr-issam-yahiaoui.workers.dev), deployed by the release workflow.
 
 ## Quickstart
 
@@ -141,8 +141,8 @@ Code layout: `src/domain` (pure logic), `src/application` (use case and ports),
 - You have no recordings. Thrift does not proxy traffic; record first (for example with
   `llm-replay-proxy`), then lint.
 - You want prompts rewritten for you. Thrift reports; it does not edit.
-- Your requests use the OpenAI Responses API, Bedrock or Vertex envelopes: not parsed yet
-  (see [`BACKLOG.md`](BACKLOG.md)). OpenAI models are not priced yet either.
+- Your requests use the OpenAI Responses API, Bedrock or Vertex envelopes: not parsed yet.
+  OpenAI models are not priced yet either.
 
 ## Comparison
 
@@ -156,10 +156,9 @@ Descriptions below are from each project's own page; check them for current feat
 | [prefixcash](https://pypi.org/project/prefixcash/) | Python, reports where consecutive calls diverge in a session. Thrift adds rules, a price table and CI exit codes in one binary. |
 | [cachecatch](https://socket.dev/npm/package/cachecatch) | npm audit CLI with spend estimates. Thrift is a static binary with no runtime to install. |
 
-## Roadmap
+## Contributing
 
-v1 milestones are in [`ROADMAP.md`](ROADMAP.md); what comes next is ranked in
-[`BACKLOG.md`](BACKLOG.md). Changes are in [`CHANGELOG.md`](CHANGELOG.md).
+Bug reports and ideas are welcome in [issues](https://github.com/issamYahiaoui/prompt-cache-lint/issues). Changes per release are in [`CHANGELOG.md`](CHANGELOG.md).
 
 ## License
 

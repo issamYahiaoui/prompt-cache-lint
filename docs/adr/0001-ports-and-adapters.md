@@ -4,9 +4,9 @@ Date: 2026-12-01. Status: accepted.
 
 ## Context
 
-Thrift is a single static binary of under 2,000 lines. The series standard asks for
-`domain`, `application`, `adapters` and a thin transport layer, with dependencies pointing
-inward, and names patterns only where they remove a real problem.
+Thrift is a single static binary of under 2,000 lines. It still needs clear
+boundaries: `domain`, `application`, `adapters` and a thin transport layer, with dependencies
+pointing inward, and patterns only where they remove a real problem.
 
 ## Decision
 
