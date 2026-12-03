@@ -3,7 +3,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use super::{body, records};
+use super::text::TextSource;
 use crate::application::ports::{RequestSource, RequestStream, SourceError};
 use crate::domain::request::Provider;
 
@@ -51,22 +51,12 @@ impl FileSource {
     fn read(&self, path: &Path) -> Result<RequestStream, SourceError> {
         let name = path.display().to_string();
         let text = fs::read_to_string(path).map_err(|e| io_error(path, e))?;
-        let parse_error = |message: String| SourceError::Parse {
-            path: name.clone(),
-            message,
-        };
-        let recs = records::parse_records(&text).map_err(parse_error)?;
-        let requests = recs
-            .into_iter()
-            .map(|r| {
-                let provider = self
-                    .provider
-                    .unwrap_or_else(|| body::detect(r.url.as_deref(), &r.body));
-                body::parse(format!("{name}#{}", r.index), provider, r.body)
-                    .map_err(|e| parse_error(format!("entry {}: {e}", r.index)))
-            })
-            .collect::<Result<_, _>>()?;
-        Ok(RequestStream { name, requests })
+        TextSource {
+            name: &name,
+            text: &text,
+            provider: self.provider,
+        }
+        .stream()
     }
 }
 
