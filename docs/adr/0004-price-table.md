@@ -16,7 +16,7 @@ id or the longest id that prefixes it followed by `-`, so dated ids such as
 being counted as free.
 
 The first table lists Anthropic models, read from the official pricing page on
-2026-12-01. OpenAI's pricing page was not reachable from the build session, so OpenAI
+2026-12-01. OpenAI's pricing page was not reachable at the time, so OpenAI
 models are not priced yet; their findings still report lost tokens.
 
 ## Consequences

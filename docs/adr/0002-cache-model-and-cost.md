@@ -39,5 +39,5 @@ to estimate what a request should have read from cache and what it lost.
 
 Numbers are estimates with stated rules, good for ranking problems and for CI gates, not
 for invoicing. The 1-hour cache, cache lookback windows and
-OpenAI's 128-token granularity are not modelled yet (see `BACKLOG.md`). Because tokens are estimated from bytes, a prompt
+OpenAI's 128-token granularity are not modelled yet. Because tokens are estimated from bytes, a prompt
 close to its minimum may be judged on the wrong side of it.

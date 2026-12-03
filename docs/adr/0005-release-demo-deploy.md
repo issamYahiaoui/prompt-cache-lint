@@ -4,9 +4,9 @@ Date: 2026-12-01. Status: accepted.
 
 ## Context
 
-The series standard asks for semantic-release on `main`, versions below 1.0.0, demos
+The project needs semantic-release on `main`, versions below 1.0.0, demos
 generated from scripts, and a Cloudflare deploy with a smoke test. Thrift makes no network
-calls, so the OpenTelemetry and Grafana requirements (STANDARDS 4.7) have nothing to
+calls, so the OpenTelemetry and Grafana requirements have nothing to
 instrument.
 
 ## Decision
@@ -21,10 +21,10 @@ instrument.
   the walkthrough, and the report of the broken fixtures from that release. The deploy job
   is skipped with a notice without Cloudflare secrets, and a failed smoke test is
   appended to the release notes.
-- crates.io publishing is written into the release workflow but disabled while the
-  repository is private.
+- crates.io publishing is written into the release workflow but disabled
+  for now.
 - No telemetry: the tool reads files and prints a report. If a future version talks to a
-  network service, 4.7 applies from then on.
+  network service, it should emit telemetry from then on.
 
 ## Consequences
 
