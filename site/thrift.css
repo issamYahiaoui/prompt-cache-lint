@@ -19,8 +19,9 @@
 .block > .text + pre { border-top: 1px solid var(--line); }
 .block pre.wrapped { white-space: pre-wrap; overflow-wrap: anywhere; }
 
-/* Icon buttons in a block caption: 44px hit area, the icon sits 16px from the edge. */
-.icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px; margin-inline-end: 4px; padding: 0; border: 0; border-radius: var(--radius-pill); background: none; color: var(--ink); cursor: pointer; }
+/* Icon buttons in a block caption: 44px hit area; the 16px icon sits 14px inside it, so a 2px
+   margin puts the icon 16px from the block's edge. */
+.icon { display: inline-flex; flex: none; align-items: center; justify-content: center; width: 44px; height: 44px; margin-inline-end: 2px; padding: 0; border: 0; border-radius: var(--radius-pill); background: none; color: var(--ink); cursor: pointer; }
 .icon:hover { background: var(--fill-2); }
 .icon::before { content: ""; width: 16px; height: 16px; background: currentColor; -webkit-mask: var(--face) center / contain no-repeat; mask: var(--face) center / contain no-repeat; }
 .icon.pause { --face: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='3' y='2' width='3.5' height='12' rx='1'/%3E%3Crect x='9.5' y='2' width='3.5' height='12' rx='1'/%3E%3C/svg%3E"); }
@@ -29,7 +30,7 @@
 /* Playground. */
 .controls { display: flex; flex-wrap: wrap; align-items: end; gap: 16px; }
 .controls .field { flex: 1 1 180px; }
-.controls .btn { flex: none; }
+.controls .btn { flex: none; min-height: 46px; } /* as tall as the select beside it */
 .textarea.requests { min-height: 360px; }
 .findings { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
 .findings .meta { font-size: 13px; }
