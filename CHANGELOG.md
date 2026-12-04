@@ -1,3 +1,9 @@
+## [0.3.2](https://github.com/issamYahiaoui/prompt-cache-lint/compare/v0.3.1...v0.3.2) (2026-12-04)
+
+### Bug Fixes
+
+* **site:** put caption icons 16px in and match the Lint button to the select ([e1596a4](https://github.com/issamYahiaoui/prompt-cache-lint/commit/e1596a45fb1fc085e697d69b94aa431c5694f476))
+
 ## [0.3.1](https://github.com/issamYahiaoui/prompt-cache-lint/compare/v0.3.0...v0.3.1) (2026-12-03)
 
 ### Bug Fixes
