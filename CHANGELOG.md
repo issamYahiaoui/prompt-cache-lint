@@ -1,3 +1,9 @@
+## [0.3.3](https://github.com/issamYahiaoui/prompt-cache-lint/compare/v0.3.2...v0.3.3) (2026-12-06)
+
+### Bug Fixes
+
+* take the shared stylesheet with the violet accent ([8c9d56e](https://github.com/issamYahiaoui/prompt-cache-lint/commit/8c9d56e8964123fd2af6a685a69338c66afdc298))
+
 ## [0.3.2](https://github.com/issamYahiaoui/prompt-cache-lint/compare/v0.3.1...v0.3.2) (2026-12-04)
 
 ### Bug Fixes
