@@ -1,3 +1,9 @@
+## [0.4.1](https://github.com/issamYahiaoui/prompt-cache-lint/compare/v0.4.0...v0.4.1) (2026-12-07)
+
+### Bug Fixes
+
+* stop the deploy smoke test failing on a page it found ([3eee5a5](https://github.com/issamYahiaoui/prompt-cache-lint/commit/3eee5a510d7c007d6ea130e8103f4dd9f5ec8acb))
+
 ## [0.4.0](https://github.com/issamYahiaoui/prompt-cache-lint/compare/v0.3.3...v0.4.0) (2026-12-07)
 
 ### Features
