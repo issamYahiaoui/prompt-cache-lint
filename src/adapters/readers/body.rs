@@ -1,4 +1,5 @@
-//! Provider request bodies (Anthropic Messages, OpenAI Chat Completions) to `Request`.
+//! Provider request bodies (Anthropic Messages, OpenAI Chat Completions and Responses) to
+//! `Request`.
 
 use serde::Deserialize;
 use serde_json::Value;
@@ -8,7 +9,7 @@ use crate::domain::request::{Provider, Request, Segment, SegmentKind};
 /// Text, or a list of content blocks.
 #[derive(Debug, Deserialize)]
 #[serde(untagged)]
-enum Content {
+pub(super) enum Content {
     Text(String),
     Blocks(Vec<Value>),
 }
@@ -27,21 +28,6 @@ struct AnthropicBody {
     #[serde(default)]
     tools: Vec<Value>,
     messages: Vec<AnthropicMessage>,
-}
-
-#[derive(Debug, Deserialize)]
-struct OpenAiBody {
-    model: String,
-    #[serde(default)]
-    tools: Vec<Value>,
-    messages: Vec<Value>,
-}
-
-#[derive(Debug, Deserialize)]
-struct OpenAiMessage {
-    role: String,
-    #[serde(default)]
-    content: Option<Content>,
 }
 
 /// Remove `cache_control` (it marks a breakpoint, it is not prompt content) and
@@ -87,7 +73,7 @@ fn content_segments(kind: SegmentKind, label: &str, content: &Content) -> Vec<Se
     }
 }
 
-fn tool_segments(tools: &[Value], name_of: fn(&Value) -> Option<&str>) -> Vec<Segment> {
+pub(super) fn tool_segments(tools: &[Value], name_of: fn(&Value) -> Option<&str>) -> Vec<Segment> {
     tools
         .iter()
         .enumerate()
@@ -126,47 +112,10 @@ fn anthropic(id: String, body: Value) -> Result<Request, String> {
     })
 }
 
-fn openai(id: String, body: Value) -> Result<Request, String> {
-    let b: OpenAiBody = serde_json::from_value(body).map_err(|e| e.to_string())?;
-    let mut segments = tool_segments(&b.tools, |t| {
-        t.pointer("/function/name")
-            .or_else(|| t.get("name"))
-            .and_then(Value::as_str)
-    });
-    let mut leading_system = true;
-    for (i, raw) in b.messages.iter().enumerate() {
-        let m: OpenAiMessage =
-            serde_json::from_value(raw.clone()).map_err(|e| format!("messages[{i}]: {e}"))?;
-        leading_system &= m.role == "system" || m.role == "developer";
-        let kind = if leading_system {
-            SegmentKind::System
-        } else {
-            SegmentKind::Message
-        };
-        let text = match &m.content {
-            Some(Content::Text(t)) => format!("{}: {t}", m.role),
-            _ => raw.to_string(),
-        };
-        segments.push(Segment {
-            kind,
-            label: format!("messages[{i}]"),
-            text,
-            breakpoint: false,
-            tool_name: None,
-        });
-    }
-    Ok(Request {
-        id,
-        provider: Provider::Openai,
-        model: b.model,
-        segments,
-    })
-}
-
 /// Guess the provider from the request URL, then from the body's shape.
 pub fn detect(url: Option<&str>, body: &Value) -> Provider {
     if let Some(url) = url {
-        if url.contains("/chat/completions") {
+        if url.contains("/chat/completions") || url.contains("/responses") {
             return Provider::Openai;
         }
         if url.contains("/messages") {
@@ -184,16 +133,34 @@ pub fn detect(url: Option<&str>, body: &Value) -> Provider {
     }
 }
 
-/// True when a JSON value looks like an LLM request body.
-pub fn is_request_body(v: &Value) -> bool {
-    v.get("messages").is_some_and(Value::is_array) && v.get("model").is_some_and(Value::is_string)
+/// True when a JSON value looks like an LLM request body: `messages` (Messages, Chat
+/// Completions) or `input` (Responses) next to a `model`. Embeddings and moderation
+/// requests also send `model` and `input`, so an `input` body counts only when the URL
+/// says `/responses`, or when it has `instructions` or a list of input items (objects).
+pub fn is_request_body(v: &Value, url: Option<&str>) -> bool {
+    if !v.get("model").is_some_and(Value::is_string) {
+        return false;
+    }
+    if v.get("messages").is_some_and(Value::is_array) {
+        return true;
+    }
+    let Some(input) = v.get("input") else {
+        return false;
+    };
+    let items = input
+        .as_array()
+        .is_some_and(|items| !items.is_empty() && items.iter().all(Value::is_object));
+    let text = input.is_string();
+    let responses_url = url.is_some_and(|u| u.contains("/responses"));
+    let instructions = v.get("instructions").is_some_and(Value::is_string);
+    items || (text && (responses_url || instructions))
 }
 
 /// Parse one request body.
 pub fn parse(id: String, provider: Provider, body: Value) -> Result<Request, String> {
     match provider {
         Provider::Anthropic => anthropic(id, body),
-        Provider::Openai => openai(id, body),
+        Provider::Openai => super::openai::parse(id, body),
     }
 }
 
@@ -222,29 +189,14 @@ mod tests {
     }
 
     #[test]
-    fn openai_body_marks_leading_system_messages() {
-        let body = json!({
-            "model": "gpt-test",
-            "tools": [{"type": "function", "function": {"name": "fetch", "parameters": {}}}],
-            "messages": [
-                {"role": "system", "content": "You are terse."},
-                {"role": "user", "content": [{"type": "text", "text": "hi"}]},
-                {"role": "system", "content": "late"}
-            ]
-        });
-        assert_eq!(detect(None, &body), Provider::Openai);
-        let r = parse("x#1".into(), Provider::Openai, body).expect("parses");
-        let kinds: Vec<SegmentKind> = r.segments.iter().map(|s| s.kind).collect();
-        assert_eq!(
-            kinds,
-            vec![
-                SegmentKind::Tool,
-                SegmentKind::System,
-                SegmentKind::Message,
-                SegmentKind::Message
-            ]
-        );
-        assert_eq!(r.tool_names(), vec!["fetch"]);
+    fn embeddings_and_moderations_are_not_requests() {
+        let embeddings = json!({"model": "text-embedding-3-small", "input": ["a", "b"]});
+        let moderation = json!({"model": "omni-moderation-latest", "input": "text"});
+        assert!(!is_request_body(&embeddings, None));
+        assert!(!is_request_body(&embeddings, Some("/v1/embeddings")));
+        assert!(!is_request_body(&moderation, None));
+        assert!(!is_request_body(&moderation, Some("/v1/moderations")));
+        assert!(is_request_body(&moderation, Some("/v1/responses")));
     }
 
     #[test]
@@ -258,11 +210,16 @@ mod tests {
             detect(Some("/v1/chat/completions"), &body),
             Provider::Openai
         );
+        assert_eq!(
+            detect(Some("https://api.openai.com/v1/responses"), &body),
+            Provider::Openai
+        );
     }
 
     #[test]
     fn malformed_body_is_an_error() {
         let body = json!({"model": "m", "messages": [{"content": "no role"}]});
-        assert!(parse("x".into(), Provider::Anthropic, body).is_err());
+        assert!(parse("x".into(), Provider::Anthropic, body.clone()).is_err());
+        assert!(parse("x".into(), Provider::Openai, body).is_err());
     }
 }

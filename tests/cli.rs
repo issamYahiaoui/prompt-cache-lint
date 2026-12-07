@@ -140,3 +140,17 @@ fn change_below_minimum_cacheable_length_loses_no_tokens() {
             .contains("512-token minimum")
     );
 }
+
+#[test]
+fn openai_responses_instructions_change_is_system_changed() {
+    let (report, code) = json_report("fixtures/responses/system-changed.jsonl");
+    assert_eq!(code, 1);
+    assert_eq!(rules(&report, "error"), vec!["system-changed".to_string()]);
+    let f = &report["findings"][0];
+    assert_eq!(f["location"], "instructions");
+    assert_eq!(f["changed"]["before"], "four");
+    assert_eq!(f["changed"]["after"], "three");
+    assert!(f["lost_tokens"].as_u64().expect("tokens") > 1000);
+    let total = report["totals"]["wasted_usd"].as_f64().expect("total");
+    assert!(total.is_sign_positive(), "no negative zero: {total}");
+}

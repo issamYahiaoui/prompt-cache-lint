@@ -5,6 +5,7 @@
 //! - JSON Lines, one body or entry per line;
 //! - a tape object holding `interactions`, `entries` or `requests`.
 //!
+//! A body is an Anthropic Messages, OpenAI Chat Completions or OpenAI Responses request.
 //! An entry is a body, or an object with a `request` holding `body` (object or JSON
 //! string) and optionally `url`, `uri` or `path`. Entries without an LLM request body
 //! (a model listing, a health check) are skipped.
@@ -54,7 +55,7 @@ fn url_of(value: &Value) -> Option<String> {
 }
 
 fn recorded(index: usize, entry: &Value) -> Option<Recorded> {
-    if super::body::is_request_body(entry) {
+    if super::body::is_request_body(entry, None) {
         return Some(Recorded {
             index,
             url: None,
@@ -63,11 +64,8 @@ fn recorded(index: usize, entry: &Value) -> Option<Recorded> {
     }
     let req = entry.get("request").unwrap_or(entry);
     let body = req.get("body").and_then(body_of)?;
-    super::body::is_request_body(&body).then(|| Recorded {
-        index,
-        url: url_of(req).or_else(|| url_of(entry)),
-        body,
-    })
+    let url = url_of(req).or_else(|| url_of(entry));
+    super::body::is_request_body(&body, url.as_deref()).then_some(Recorded { index, url, body })
 }
 
 /// Parse a file's text. Returns an error message naming the first bad line.
@@ -136,6 +134,22 @@ mod tests {
             recs[0].url.as_deref(),
             Some("https://api.anthropic.com/v1/messages")
         );
+    }
+
+    #[test]
+    fn reads_responses_calls_and_skips_embeddings_in_a_tape() {
+        let responses = r#"{"model":"m","input":"hi"}"#;
+        let embeddings = r#"{"model":"e","input":"hi"}"#;
+        let tape = format!(
+            r#"{{"interactions":[
+                {{"request":{{"method":"POST","url":"/v1/embeddings","body":{embeddings}}}}},
+                {{"request":{{"method":"POST","url":"/v1/responses","body":{responses}}}}}
+            ]}}"#
+        );
+        let recs = parse_records(&tape).expect("tape");
+        assert_eq!(recs.len(), 1);
+        assert_eq!(recs[0].index, 2);
+        assert_eq!(recs[0].url.as_deref(), Some("/v1/responses"));
     }
 
     #[test]

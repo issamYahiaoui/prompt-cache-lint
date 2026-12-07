@@ -6,7 +6,7 @@
 pub enum Provider {
     /// Explicit `cache_control` breakpoints (Anthropic Messages API).
     Anthropic,
-    /// Automatic prefix caching (OpenAI Chat Completions and compatible APIs).
+    /// Automatic prefix caching (OpenAI Chat Completions, Responses and compatible APIs).
     Openai,
 }
 

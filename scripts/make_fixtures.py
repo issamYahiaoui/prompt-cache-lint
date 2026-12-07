@@ -61,3 +61,16 @@ os.makedirs("fixtures/short", exist_ok=True)
 SHORT = "You are the support assistant for a hardware store. Answer in at most four sentences."
 jsonl("fixtures/short/system-changed.jsonl", [
     anthropic(SHORT, c1, []), anthropic(SHORT.replace("four", "three"), c2, [])])
+
+# OpenAI Responses API: `instructions` is the system prompt, `input` holds the turns
+TOOLS_RESPONSES = [{"type": "function", "name": t["name"], "description": t["description"],
+                    "parameters": t["input_schema"], "strict": False} for t in TOOLS_A]
+def responses(instructions, items, model="gpt-5"):
+    return {"model": model, "instructions": instructions, "tools": TOOLS_RESPONSES, "input": items,
+            "store": False}
+# clean: one conversation growing turn by turn under stable instructions
+jsonl("fixtures/clean/openai-responses.jsonl", [responses(POLICY, m) for m in (c1, c2, c3)])
+# broken: instructions edited between calls
+os.makedirs("fixtures/responses", exist_ok=True)
+jsonl("fixtures/responses/system-changed.jsonl", [
+    responses(POLICY, c1), responses(POLICY.replace("at most four sentences", "at most three sentences", 1), c2)])
