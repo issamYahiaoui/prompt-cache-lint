@@ -140,7 +140,9 @@ pub fn lint(streams: &[RequestStream], prices: &PriceTable) -> Report {
             .filter(|f| f.severity == Severity::Warning)
             .count(),
         lost_tokens: findings.iter().map(|f| f.lost_tokens).sum(),
-        wasted_usd: (findings.iter().filter_map(|f| f.wasted_usd).sum::<f64>() * 1e6).round() / 1e6,
+        // An empty f64 sum is -0.0; adding 0.0 keeps "$-0.0000" out of the report.
+        wasted_usd: (findings.iter().filter_map(|f| f.wasted_usd).sum::<f64>() * 1e6).round() / 1e6
+            + 0.0,
         unpriced_models: unpriced.into_iter().collect(),
     };
     Report {
