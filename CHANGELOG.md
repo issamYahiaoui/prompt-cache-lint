@@ -1,3 +1,13 @@
+## [0.4.0](https://github.com/issamYahiaoui/prompt-cache-lint/compare/v0.3.3...v0.4.0) (2026-12-07)
+
+### Features
+
+* read OpenAI Responses API request bodies ([d545da4](https://github.com/issamYahiaoui/prompt-cache-lint/commit/d545da4a0d9ef4b85f40b5e62258e77ea50fe00b))
+
+### Bug Fixes
+
+* report a zero total as $0.0000, not $-0.0000 ([9b5b185](https://github.com/issamYahiaoui/prompt-cache-lint/commit/9b5b18595ff1af41aa2ebd53f5580602eef63463))
+
 ## [0.3.3](https://github.com/issamYahiaoui/prompt-cache-lint/compare/v0.3.2...v0.3.3) (2026-12-06)
 
 ### Bug Fixes
