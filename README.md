@@ -71,17 +71,39 @@ prompt-cache-lint [OPTIONS] <PATHS>...
   --fail-on error|warning|never
                        lowest severity that exits 1 (default: error)
   --prices <FILE>      price table to use instead of the built-in one
+  --config <FILE>      accepted findings (default: ./.thrift.toml when present)
   --provider auto|anthropic|openai
   --no-color           also honoured: NO_COLOR
 ```
 
-Exit codes: `0` clean, `1` findings at or above `--fail-on`, `2` unreadable input or bad arguments.
+Exit codes: `0` clean, `1` findings at or above `--fail-on`, `2` unreadable input, a bad
+config file or bad arguments.
 
 Input: request bodies (Anthropic Messages, OpenAI Chat Completions or OpenAI Responses) as
 one JSON object, an array or JSON Lines, or tapes with `interactions`/`entries`/`requests`
 whose `request.body` is an object or a JSON string. Non-LLM entries, such as embeddings
 calls, are skipped. For the Responses API, `instructions` and any leading `system` or
 `developer` input items form the system prompt, so editing them is a `system-changed` error.
+
+### Accepting a known finding
+
+Some findings are a choice: a docs date at the top of the system prompt that changes once a
+release costs one cache miss per release. Accept it in `.thrift.toml` instead of turning
+the check off with `--fail-on never`:
+
+```toml
+[[ignore]]
+rule = "breakpoint-after-volatile"   # any rule id from "What it finds"
+location = "system[0]"               # optional; without it the rule is silenced everywhere
+reason = "The policy date changes once a release."   # optional, for reviewers
+```
+
+Thrift reads `.thrift.toml` from the current directory, or the file passed with `--config`.
+Accepted findings leave the report, the totals and the exit code; the report still says how
+many were accepted (`totals.suppressed` in JSON). An unknown rule or key is an error (exit 2),
+so a typo fails loudly instead of silencing nothing. The inline form
+`ignore = [{ rule = "tool-order" }]` works too.
+[`fixtures/accepted/`](fixtures/accepted) has a worked example.
 
 ### GitHub Action
 
@@ -94,7 +116,8 @@ calls, are skipped. For the Responses API, `instructions` and any leading `syste
 ```
 
 The action builds the binary, writes the text report to the job summary, exposes the JSON
-report as the `report` output and fails the step at the chosen severity.
+report as the `report` output and fails the step at the chosen severity. It reads
+`.thrift.toml` from the workspace root; pass `config:` to use another file.
 
 ### Price table
 

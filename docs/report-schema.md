@@ -13,6 +13,7 @@
 | `totals.lost_tokens` | number | Estimated cached tokens lost over all findings |
 | `totals.wasted_usd` | number | Estimated extra spend, priced models only |
 | `totals.unpriced_models` | string[] | Models with lost tokens but no price |
+| `totals.suppressed` | number | Findings accepted in the config file; left out of `findings[]` and every other total |
 
 Each finding:
 
@@ -30,4 +31,4 @@ Each finding:
 | `wasted_usd` | number, optional | Estimated extra spend; absent when the model has no price |
 
 Exit codes: `0` nothing at or above `--fail-on`, `1` findings at or above it, `2` unreadable
-input, bad price table or bad arguments.
+input, bad price table, bad config file or bad arguments.

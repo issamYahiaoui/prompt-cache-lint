@@ -92,6 +92,20 @@ prompt-cache-lint path/to/requests.jsonl</code></pre>
     </figure>
   </section>
 
+  <section class="sec" aria-labelledby="accept">
+    <div class="head">
+      <h2 id="accept">Accepting a finding</h2>
+      <p class="muted">Some findings are a choice, such as a docs date that changes once a release. List them in <code>.thrift.toml</code>, by rule and optionally by segment, and they leave the report, the totals and the exit code; the report still counts them.</p>
+    </div>
+    <figure class="block">
+      <figcaption>.thrift.toml</figcaption>
+<pre><code data-lang="toml">[[ignore]]
+rule = "breakpoint-after-volatile"
+location = "system[0]"
+reason = "Changes once a release"</code></pre>
+    </figure>
+  </section>
+
   <section class="sec" aria-labelledby="report">
     <div class="head">
       <h2 id="report">Sample report</h2>
