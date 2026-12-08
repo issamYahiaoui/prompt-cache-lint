@@ -16,6 +16,20 @@ pub enum RuleId {
 }
 
 impl RuleId {
+    /// Every rule, in report order.
+    pub const ALL: [RuleId; 5] = [
+        Self::VolatileEarly,
+        Self::ToolOrder,
+        Self::SystemChanged,
+        Self::BreakpointAfterVolatile,
+        Self::PrefixChanged,
+    ];
+
+    /// Comma-separated rule names, for error messages.
+    pub fn names() -> String {
+        Self::ALL.map(Self::as_str).join(", ")
+    }
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::VolatileEarly => "volatile-early",

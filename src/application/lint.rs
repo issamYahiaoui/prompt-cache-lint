@@ -11,6 +11,7 @@ use crate::domain::diff::diverge;
 use crate::domain::finding::{Finding, Severity};
 use crate::domain::request::Request;
 use crate::domain::rules::{RuleContext, prefix_changed, registry};
+use crate::domain::suppression::{Suppression, is_suppressed};
 use crate::domain::volatile::{VolatileMatch, find_volatile};
 
 /// Version and origin of the price table used.
@@ -29,6 +30,8 @@ pub struct Totals {
     pub wasted_usd: f64,
     /// Models seen with lost cache but no price, so `wasted_usd` leaves them out.
     pub unpriced_models: Vec<String>,
+    /// Findings silenced by the config file; left out of every other total.
+    pub suppressed: usize,
 }
 
 /// Everything a run found.
@@ -105,9 +108,14 @@ fn price(findings: &mut [Finding], outcome: CacheOutcome, cur: &Request, prices:
 }
 
 /// Lint every stream. Each request is compared with the previous request for the same
-/// model in the same stream.
-pub fn lint(streams: &[RequestStream], prices: &PriceTable) -> Report {
+/// model in the same stream. Findings matching a suppression are counted, not reported.
+pub fn lint(
+    streams: &[RequestStream],
+    prices: &PriceTable,
+    suppressions: &[Suppression],
+) -> Report {
     let mut findings = Vec::new();
+    let mut suppressed = 0;
     let mut seen_warnings = HashSet::new();
     let mut unpriced = BTreeSet::new();
     let (mut requests, mut pairs) = (0, 0);
@@ -120,13 +128,18 @@ pub fn lint(streams: &[RequestStream], prices: &PriceTable) -> Report {
             let (mut found, outcome) = check(cur, prev, prices.min_cache_tokens(&cur.model));
             price(&mut found, outcome, cur, prices);
             for f in found {
+                let repeat = !f.explains_divergence && !seen_warnings.insert(f.dedupe_key());
+                if f.severity == Severity::Warning && repeat {
+                    continue;
+                }
+                if is_suppressed(suppressions, &f) {
+                    suppressed += 1;
+                    continue;
+                }
                 if f.lost_tokens > 0 && f.wasted_usd.is_none() {
                     unpriced.insert(f.model.clone());
                 }
-                let repeat = !f.explains_divergence && !seen_warnings.insert(f.dedupe_key());
-                if !(f.severity == Severity::Warning && repeat) {
-                    findings.push(f);
-                }
+                findings.push(f);
             }
         }
     }
@@ -144,6 +157,7 @@ pub fn lint(streams: &[RequestStream], prices: &PriceTable) -> Report {
         wasted_usd: (findings.iter().filter_map(|f| f.wasted_usd).sum::<f64>() * 1e6).round() / 1e6
             + 0.0,
         unpriced_models: unpriced.into_iter().collect(),
+        suppressed,
     };
     Report {
         version: env!("CARGO_PKG_VERSION").to_string(),
@@ -197,7 +211,7 @@ mod tests {
             name: "s".into(),
             requests: vec![req("1", &"x".repeat(4000)), req("2", &"y".repeat(4000))],
         };
-        let report = lint(&[stream], &prices());
+        let report = lint(&[stream], &prices(), &[]);
         assert_eq!((report.requests, report.pairs), (2, 1));
         assert_eq!(report.findings.len(), 1);
         let f = &report.findings[0];
@@ -216,7 +230,7 @@ mod tests {
                 req("2", "Docs as of 2025-01-01."),
             ],
         };
-        let report = lint(&[stream], &prices());
+        let report = lint(&[stream], &prices(), &[]);
         assert_eq!(report.findings.len(), 1);
         assert_eq!(report.totals.warnings, 1);
     }
@@ -231,10 +245,28 @@ mod tests {
             name: "s".into(),
             requests: vec![a, b],
         };
-        let report = lint(&[stream], &prices());
+        let report = lint(&[stream], &prices(), &[]);
         assert_eq!(report.findings.len(), 1);
         assert_eq!(report.findings[0].rule, RuleId::PrefixChanged);
         assert!(report.findings[0].lost_tokens > 0);
+    }
+
+    #[test]
+    fn suppressed_findings_leave_every_total() {
+        let stream = RequestStream {
+            name: "s".into(),
+            requests: vec![req("1", &"x".repeat(4000)), req("2", &"y".repeat(4000))],
+        };
+        let accept = [Suppression {
+            rule: RuleId::SystemChanged,
+            location: Some("system[0]".into()),
+        }];
+        let report = lint(&[stream], &prices(), &accept);
+        assert!(report.findings.is_empty());
+        assert_eq!(report.worst(), None);
+        assert_eq!(report.totals.suppressed, 1);
+        assert_eq!((report.totals.errors, report.totals.lost_tokens), (0, 0));
+        assert_eq!(report.totals.wasted_usd, 0.0);
     }
 
     #[test]
@@ -243,7 +275,7 @@ mod tests {
             name: "s".into(),
             requests: vec![req("1", &"x".repeat(2000)), req("2", &"y".repeat(2000))],
         };
-        let report = lint(&[stream], &prices());
+        let report = lint(&[stream], &prices(), &[]);
         assert_eq!(report.findings.len(), 1);
         let f = &report.findings[0];
         assert_eq!(f.rule, RuleId::SystemChanged);

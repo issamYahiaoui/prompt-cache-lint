@@ -1,0 +1,7 @@
+# Accepted findings for this fixture. Thrift reads `.thrift.toml` from the current directory,
+# or the file given with --config.
+
+[[ignore]]
+rule = "breakpoint-after-volatile"
+location = "system[0]"
+reason = "The policy date changes once a release; one cache miss per release is fine."

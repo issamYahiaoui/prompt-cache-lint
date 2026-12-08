@@ -74,3 +74,9 @@ jsonl("fixtures/clean/openai-responses.jsonl", [responses(POLICY, m) for m in (c
 os.makedirs("fixtures/responses", exist_ok=True)
 jsonl("fixtures/responses/system-changed.jsonl", [
     responses(POLICY, c1), responses(POLICY.replace("at most four sentences", "at most three sentences", 1), c2)])
+
+# accepted: a docs date that changes once a release sits at the top of the cached system prompt.
+# Thrift warns about it; the `.thrift.toml` beside the fixture accepts it.
+os.makedirs("fixtures/accepted", exist_ok=True)
+DATED = "Policy as of 2026-11-01.\n" + POLICY
+jsonl("fixtures/accepted/docs-date.jsonl", [anthropic(DATED, m) for m in (c1, c2)])

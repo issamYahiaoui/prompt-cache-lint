@@ -6,4 +6,5 @@ pub mod diff;
 pub mod finding;
 pub mod request;
 pub mod rules;
+pub mod suppression;
 pub mod volatile;
