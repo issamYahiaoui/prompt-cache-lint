@@ -16,6 +16,10 @@ inputs:
     description: "Optional price table JSON to use instead of the built-in one."
     required: false
     default: ""
+  config:
+    description: "Optional config file with accepted findings; .thrift.toml at the workspace root is read without it."
+    required: false
+    default: ""
 outputs:
   report:
     description: "Path to the JSON report."
@@ -34,10 +38,12 @@ runs:
         PATHS: ${{ inputs.paths }}
         FAIL_ON: ${{ inputs.fail-on }}
         PRICES: ${{ inputs.prices }}
+        CONFIG: ${{ inputs.config }}
       run: |
         bin="$RUNNER_TEMP/thrift/bin/prompt-cache-lint"
         args=()
         [ -n "$PRICES" ] && args+=(--prices "$PRICES")
+        [ -n "$CONFIG" ] && args+=(--config "$CONFIG")
         read -r -a paths <<< "$PATHS"
         report="$RUNNER_TEMP/thrift-report.json"
         echo "report=$report" >> "$GITHUB_OUTPUT"

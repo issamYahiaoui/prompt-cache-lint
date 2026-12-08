@@ -7,7 +7,7 @@ use std::process::ExitCode;
 use clap::{Parser, ValueEnum};
 
 use crate::adapters::readers::files::FileSource;
-use crate::adapters::{prices, render};
+use crate::adapters::{config, prices, render};
 use crate::application::lint::{Report, lint};
 use crate::application::ports::RequestSource;
 use crate::domain::finding::Severity;
@@ -15,7 +15,7 @@ use crate::domain::request::Provider;
 
 /// Exit code when findings reach the `--fail-on` level.
 pub const EXIT_FINDINGS: u8 = 1;
-/// Exit code for unreadable input or a bad price table (clap also uses 2 for bad flags).
+/// Exit code for unreadable input, a bad price table or a bad config file (clap also uses 2 for bad flags).
 pub const EXIT_INPUT: u8 = 2;
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -54,6 +54,10 @@ struct Cli {
     /// Lowest severity that makes the exit code non-zero.
     #[arg(long, value_enum, default_value_t = FailOn::Error)]
     fail_on: FailOn,
+    /// Config file with accepted findings [default: .thrift.toml in the current directory,
+    /// when present].
+    #[arg(long)]
+    config: Option<PathBuf>,
     /// Price table JSON to use instead of the built-in one.
     #[arg(long)]
     prices: Option<PathBuf>,
@@ -83,6 +87,8 @@ fn run(cli: Cli) -> Result<u8, String> {
         Some(p) => prices::from_file(p).map_err(|e| e.to_string())?,
         None => prices::builtin(),
     };
+    let cwd = std::env::current_dir().map_err(|e| format!("cannot read current directory: {e}"))?;
+    let suppressions = config::load(cli.config.as_deref(), &cwd).map_err(|e| e.to_string())?;
     let provider = match cli.provider {
         ProviderArg::Auto => None,
         ProviderArg::Anthropic => Some(Provider::Anthropic),
@@ -94,7 +100,7 @@ fn run(cli: Cli) -> Result<u8, String> {
     }
     .load()
     .map_err(|e| e.to_string())?;
-    let report = lint(&streams, &table);
+    let report = lint(&streams, &table, &suppressions);
     let color =
         !cli.no_color && std::env::var_os("NO_COLOR").is_none() && std::io::stdout().is_terminal();
     let text = match cli.format {

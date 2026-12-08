@@ -50,7 +50,7 @@ pub fn lint_text(text: &str, provider: Option<Provider>) -> String {
         };
         match source.load() {
             Ok(streams) => {
-                let report = lint(&streams, &prices::builtin());
+                let report = lint(&streams, &prices::builtin(), &[]);
                 json!({ "report": report, "text": render::terminal::render(&report, false) })
             }
             Err(e) => json!({ "error": e.to_string() }),

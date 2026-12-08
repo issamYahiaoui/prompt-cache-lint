@@ -121,6 +121,7 @@ pub fn render(report: &Report, color: bool) -> String {
     let t = &report.totals;
     if report.findings.is_empty() {
         let _ = writeln!(out, "{}", s.paint("32;1", "No cache breakers found."));
+        accepted(&mut out, t.suppressed);
         return out;
     }
     let _ = writeln!(
@@ -135,7 +136,18 @@ pub fn render(report: &Report, color: bool) -> String {
             t.unpriced_models.join(", ")
         );
     }
+    accepted(&mut out, t.suppressed);
     out
+}
+
+/// Say how many findings the config file silenced, so accepted problems stay visible.
+fn accepted(out: &mut String, suppressed: usize) {
+    if suppressed > 0 {
+        let _ = writeln!(
+            out,
+            "{suppressed} finding(s) accepted in the config file and not reported."
+        );
+    }
 }
 
 #[cfg(test)]

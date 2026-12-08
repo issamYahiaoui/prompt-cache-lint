@@ -154,3 +154,62 @@ fn openai_responses_instructions_change_is_system_changed() {
     let total = report["totals"]["wasted_usd"].as_f64().expect("total");
     assert!(total.is_sign_positive(), "no negative zero: {total}");
 }
+
+#[test]
+fn config_file_accepts_a_known_date_in_the_prompt() {
+    let fixture = "fixtures/accepted/docs-date.jsonl";
+    let out = run(&[fixture, "--fail-on", "warning"]);
+    assert_eq!(out.status.code(), Some(1), "warns without the config");
+
+    let config = "fixtures/accepted/.thrift.toml";
+    let out = run(&[fixture, "--fail-on", "warning", "--config", config]);
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert_eq!(out.status.code(), Some(0), "{text}");
+    assert!(text.contains("No cache breakers found."), "{text}");
+    assert!(
+        text.contains("1 finding(s) accepted in the config file"),
+        "{text}"
+    );
+
+    let out = run(&[fixture, "--format", "json", "--config", config]);
+    let report: Value = serde_json::from_slice(&out.stdout).expect("json");
+    assert_eq!(report["findings"], serde_json::json!([]));
+    assert_eq!(report["totals"]["suppressed"], 1);
+}
+
+#[test]
+fn config_file_is_found_in_the_current_directory() {
+    let out = cargo_bin_cmd!("prompt-cache-lint")
+        .current_dir("fixtures/accepted")
+        .args(["docs-date.jsonl", "--fail-on", "warning"])
+        .output()
+        .expect("binary runs");
+    assert_eq!(out.status.code(), Some(0));
+}
+
+#[test]
+fn config_only_silences_its_own_rule() {
+    let out = run(&[
+        "fixtures/broken/system-changed.jsonl",
+        "--config",
+        "fixtures/accepted/.thrift.toml",
+    ]);
+    assert_eq!(out.status.code(), Some(1));
+}
+
+#[test]
+fn bad_config_file_exits_two() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join(".thrift.toml");
+    std::fs::write(&path, "[[ignore]]\nrule = \"volatile\"\n").expect("write");
+    let out = run(&["fixtures/clean", "--config", path.to_str().expect("utf8")]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("unknown rule \"volatile\""));
+    let missing = dir.path().join("missing.toml");
+    let out = run(&[
+        "fixtures/clean",
+        "--config",
+        missing.to_str().expect("utf8"),
+    ]);
+    assert_eq!(out.status.code(), Some(2));
+}

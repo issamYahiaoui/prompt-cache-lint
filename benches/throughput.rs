@@ -72,6 +72,7 @@ fn lint_once(text: &str, table: &prompt_cache_lint::domain::cost::PriceTable) ->
             requests,
         }],
         table,
+        &[],
     );
     report.requests
 }
