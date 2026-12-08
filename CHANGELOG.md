@@ -1,3 +1,10 @@
+## [0.5.0](https://github.com/issamYahiaoui/prompt-cache-lint/compare/v0.4.1...v0.5.0) (2026-12-08)
+
+### Features
+
+* accept known findings in a .thrift.toml config file ([490c5e8](https://github.com/issamYahiaoui/prompt-cache-lint/commit/490c5e8b3c3d7a1054c1b3ae54ea060df6be3089))
+* **action:** pass a config file with the config input ([5337883](https://github.com/issamYahiaoui/prompt-cache-lint/commit/5337883ca1a9efee077e1cfaf114aae598f605a0))
+
 ## [0.4.1](https://github.com/issamYahiaoui/prompt-cache-lint/compare/v0.4.0...v0.4.1) (2026-12-07)
 
 ### Bug Fixes
