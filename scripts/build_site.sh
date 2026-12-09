@@ -23,6 +23,7 @@ cp playground/target/wasm32-unknown-unknown/release/thrift_playground.wasm "$out
 
 prompt-cache-lint fixtures/broken --no-color --fail-on never > "$out/report.txt"
 prompt-cache-lint fixtures/broken --format json --fail-on never > "$out/report.json"
+prompt-cache-lint fixtures/broken --format sarif --fail-on never > "$out/report.sarif"
 version="$(prompt-cache-lint --version | awk '{print $2}')"
 prices="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["prices"]["version"])' "$out/report.json")"
 
