@@ -31,6 +31,7 @@ impl RuleContext<'_> {
             rule,
             severity,
             request: self.cur.id.clone(),
+            position: self.cur.position,
             previous: self.prev.map(|p| p.id.clone()),
             model: self.cur.model.clone(),
             location: location.to_string(),

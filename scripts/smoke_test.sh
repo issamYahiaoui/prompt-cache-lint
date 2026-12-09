@@ -30,7 +30,7 @@ expect() {
 
 expect "" "Thrift"
 expect "playground/" "Playground"
-for path in demo.gif walkthrough.mp4 report.txt report.json ink.css ink.js playground/playground.js playground/thrift.wasm playground/presets/clean.jsonl; do
+for path in demo.gif walkthrough.mp4 report.txt report.json report.sarif ink.css ink.js playground/playground.js playground/thrift.wasm playground/presets/clean.jsonl; do
   fetch "$path" || { echo "missing $path"; exit 1; }
 done
 echo "smoke test passed: $url"

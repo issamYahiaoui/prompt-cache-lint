@@ -4,7 +4,7 @@
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::domain::request::{Provider, Request, Segment, SegmentKind};
+use crate::domain::request::{Position, Provider, Request, Segment, SegmentKind};
 
 /// Text, or a list of content blocks.
 #[derive(Debug, Deserialize)]
@@ -106,6 +106,7 @@ fn anthropic(id: String, body: Value) -> Result<Request, String> {
     }
     Ok(Request {
         id,
+        position: Position::default(),
         provider: Provider::Anthropic,
         model: b.model,
         segments,

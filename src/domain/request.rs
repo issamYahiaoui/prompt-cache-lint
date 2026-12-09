@@ -33,11 +33,27 @@ pub struct Segment {
     pub tool_name: Option<String>,
 }
 
+/// Where a recorded request starts in its file: 1-based line, and 1-based column in UTF-16
+/// code units (the unit editors and SARIF viewers count in).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize)]
+pub struct Position {
+    pub line: usize,
+    pub column: usize,
+}
+
+impl Default for Position {
+    fn default() -> Self {
+        Self { line: 1, column: 1 }
+    }
+}
+
 /// A recorded request, reduced to what decides prompt caching.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Request {
     /// Stable reference such as `fixtures/a.jsonl#3`.
     pub id: String,
+    /// Where the request starts in its file.
+    pub position: Position,
     pub provider: Provider,
     pub model: String,
     pub segments: Vec<Segment>,
@@ -146,6 +162,7 @@ pub(crate) mod test_support {
     pub fn request(id: &str, provider: Provider, segments: Vec<Segment>) -> Request {
         Request {
             id: id.to_string(),
+            position: Position::default(),
             provider,
             model: "claude-sonnet-5-5".to_string(),
             segments,

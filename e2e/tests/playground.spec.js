@@ -64,7 +64,7 @@ test("home page links the playground and serves the sample report", async ({ pag
   await page.goto("/");
   await page.getByRole("link", { name: "Try it in your browser" }).click();
   await expect(page).toHaveURL(/\/playground\/?$/);
-  for (const path of ["/report.json", "/report.txt", "/demo.gif", "/walkthrough.mp4", "/playground/thrift.wasm"]) {
+  for (const path of ["/report.json", "/report.sarif", "/report.txt", "/demo.gif", "/walkthrough.mp4", "/playground/thrift.wasm"]) {
     expect((await request.get(path)).ok(), path).toBe(true);
   }
 });
