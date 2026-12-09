@@ -22,6 +22,7 @@ Each finding:
 | `rule` | string | `volatile-early`, `breakpoint-after-volatile`, `tool-order`, `system-changed`, `prefix-changed` |
 | `severity` | string | `error` (the cache broke between two recorded requests) or `warning` (likely to break) |
 | `request` | string | `file#entry`, 1-based |
+| `line`, `column` | number | Where that entry starts in its file, 1-based; the column counts UTF-16 code units |
 | `previous` | string, optional | The request it was compared with |
 | `model` | string | Model id from the request |
 | `location` | string | Segment label, such as `system[0]` or `tools` |

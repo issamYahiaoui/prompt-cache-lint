@@ -3,6 +3,7 @@
 use serde::Serialize;
 
 use super::diff::ChangedBytes;
+use super::request::Position;
 
 /// Stable rule identifiers, used in reports and documentation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
@@ -56,6 +57,9 @@ pub struct Finding {
     pub rule: RuleId,
     pub severity: Severity,
     pub request: String,
+    /// Where `request` starts in its file.
+    #[serde(flatten)]
+    pub position: Position,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub previous: Option<String>,
     pub model: String,

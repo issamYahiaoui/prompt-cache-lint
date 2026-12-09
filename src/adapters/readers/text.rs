@@ -3,7 +3,7 @@
 
 use super::{body, records};
 use crate::application::ports::{RequestSource, RequestStream, SourceError};
-use crate::domain::request::Provider;
+use crate::domain::request::{Provider, Request};
 
 /// One stream of recorded requests held as text, in any shape `records` accepts.
 pub struct TextSource<'a> {
@@ -29,6 +29,10 @@ impl TextSource<'_> {
                     .provider
                     .unwrap_or_else(|| body::detect(r.url.as_deref(), &r.body));
                 body::parse(format!("{}#{}", self.name, r.index), provider, r.body)
+                    .map(|req| Request {
+                        position: r.position,
+                        ..req
+                    })
                     .map_err(|e| parse_error(format!("entry {}: {e}", r.index)))
             })
             .collect::<Result<_, _>>()?;

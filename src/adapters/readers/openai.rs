@@ -5,7 +5,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::body::{Content, tool_segments};
-use crate::domain::request::{Provider, Request, Segment, SegmentKind};
+use crate::domain::request::{Position, Provider, Request, Segment, SegmentKind};
 
 #[derive(Debug, Deserialize)]
 struct OpenAiBody {
@@ -92,6 +92,7 @@ fn chat_completions(id: String, body: Value) -> Result<Request, String> {
     segments.extend(item_segments("messages", &b.messages, true)?);
     Ok(Request {
         id,
+        position: Position::default(),
         provider: Provider::Openai,
         model: b.model,
         segments,
@@ -123,6 +124,7 @@ fn responses(id: String, body: Value) -> Result<Request, String> {
     }
     Ok(Request {
         id,
+        position: Position::default(),
         provider: Provider::Openai,
         model: b.model,
         segments,

@@ -10,13 +10,20 @@
 //! string) and optionally `url`, `uri` or `path`. Entries without an LLM request body
 //! (a model listing, a health check) are skipped.
 
-use serde_json::Value;
+use std::collections::HashMap;
 
-/// One recorded request: the URL if the recording kept it, and the body.
+use serde_json::Value;
+use serde_json::value::RawValue;
+
+use crate::domain::request::Position;
+
+/// One recorded request: where it starts in its file, the URL if the recording kept it,
+/// and the body.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Recorded {
     /// 1-based position of the entry in its file.
     pub index: usize,
+    pub position: Position,
     pub url: Option<String>,
     pub body: Value,
 }
@@ -24,19 +31,50 @@ pub struct Recorded {
 const TAPE_KEYS: [&str; 3] = ["interactions", "entries", "requests"];
 const URL_KEYS: [&str; 3] = ["url", "uri", "path"];
 
-fn entries(doc: Value) -> Vec<Value> {
-    match doc {
-        Value::Array(items) => items,
-        Value::Object(mut obj) => {
-            for key in TAPE_KEYS {
-                if let Some(Value::Array(items)) = obj.remove(key) {
-                    return items;
-                }
-            }
-            vec![Value::Object(obj)]
+/// Line and column of byte offsets into one text.
+struct Lines<'a> {
+    text: &'a str,
+    starts: Vec<usize>,
+}
+
+impl<'a> Lines<'a> {
+    fn new(text: &'a str) -> Self {
+        let breaks = text.match_indices('\n').map(|(i, _)| i + 1);
+        Self {
+            text,
+            starts: std::iter::once(0).chain(breaks).collect(),
         }
-        other => vec![other],
     }
+
+    /// Position of `part`, which must be a slice of the indexed text.
+    fn of(&self, part: &str) -> Position {
+        let offset = part.as_ptr() as usize - self.text.as_ptr() as usize;
+        let line = self.starts.partition_point(|&s| s <= offset);
+        let before = &self.text[self.starts[line - 1]..offset];
+        Position {
+            line,
+            column: before.encode_utf16().count() + 1,
+        }
+    }
+}
+
+/// The entries of a whole-file JSON document, each still as its source text.
+fn entries(doc: &RawValue) -> Vec<&RawValue> {
+    let text = doc.get();
+    if text.starts_with('[') {
+        return serde_json::from_str(text).unwrap_or_default();
+    }
+    if text.starts_with('{') {
+        let obj: HashMap<String, &RawValue> = serde_json::from_str(text).unwrap_or_default();
+        let tape = TAPE_KEYS.iter().find_map(|key| {
+            let raw = obj.get(*key)?;
+            serde_json::from_str::<Vec<&RawValue>>(raw.get()).ok()
+        });
+        if let Some(items) = tape {
+            return items;
+        }
+    }
+    vec![doc]
 }
 
 fn body_of(value: &Value) -> Option<Value> {
@@ -54,48 +92,53 @@ fn url_of(value: &Value) -> Option<String> {
         .map(str::to_string)
 }
 
-fn recorded(index: usize, entry: &Value) -> Option<Recorded> {
-    if super::body::is_request_body(entry, None) {
+fn recorded(index: usize, position: Position, entry: Value) -> Option<Recorded> {
+    if super::body::is_request_body(&entry, None) {
         return Some(Recorded {
             index,
+            position,
             url: None,
-            body: entry.clone(),
+            body: entry,
         });
     }
-    let req = entry.get("request").unwrap_or(entry);
+    let req = entry.get("request").unwrap_or(&entry);
     let body = req.get("body").and_then(body_of)?;
-    let url = url_of(req).or_else(|| url_of(entry));
-    super::body::is_request_body(&body, url.as_deref()).then_some(Recorded { index, url, body })
+    let url = url_of(req).or_else(|| url_of(&entry));
+    super::body::is_request_body(&body, url.as_deref()).then_some(Recorded {
+        index,
+        position,
+        url,
+        body,
+    })
+}
+
+/// Each entry's source text: the items of a JSON document, or the lines of JSON Lines.
+fn sources(text: &str) -> Result<Vec<&str>, String> {
+    match serde_json::from_str::<&RawValue>(text) {
+        Ok(doc) => Ok(entries(doc).into_iter().map(RawValue::get).collect()),
+        Err(whole) => text
+            .lines()
+            .enumerate()
+            .filter(|(_, l)| !l.trim().is_empty())
+            .map(|(n, line)| match serde_json::from_str::<&RawValue>(line) {
+                Ok(raw) => Ok(raw.get()),
+                Err(_) if n == 0 => Err(format!("not JSON or JSON Lines: {whole}")),
+                Err(e) => Err(format!("line {}: {e}", n + 1)),
+            })
+            .collect(),
+    }
 }
 
 /// Parse a file's text. Returns an error message naming the first bad line.
 pub fn parse_records(text: &str) -> Result<Vec<Recorded>, String> {
-    let items = match serde_json::from_str::<Value>(text) {
-        Ok(doc) => entries(doc),
-        Err(whole) => {
-            let mut items = Vec::new();
-            for (n, line) in text
-                .lines()
-                .enumerate()
-                .filter(|(_, l)| !l.trim().is_empty())
-            {
-                let v = serde_json::from_str(line).map_err(|e| {
-                    if n == 0 {
-                        format!("not JSON or JSON Lines: {whole}")
-                    } else {
-                        format!("line {}: {e}", n + 1)
-                    }
-                })?;
-                items.push(v);
-            }
-            items
-        }
-    };
-    Ok(items
-        .iter()
-        .enumerate()
-        .filter_map(|(i, e)| recorded(i + 1, e))
-        .collect())
+    let lines = Lines::new(text);
+    let mut out = Vec::new();
+    for (i, source) in sources(text)?.into_iter().enumerate() {
+        // Each source already parsed once as JSON, so it parses again.
+        let entry: Value = serde_json::from_str(source).map_err(|e| e.to_string())?;
+        out.extend(recorded(i + 1, lines.of(source), entry));
+    }
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -116,6 +159,36 @@ mod tests {
         let jsonl = format!("{BODY}\n\n{BODY}\n");
         let recs = parse_records(&jsonl).expect("jsonl");
         assert_eq!(recs.iter().map(|r| r.index).collect::<Vec<_>>(), vec![1, 2]);
+        let lines: Vec<usize> = recs.iter().map(|r| r.position.line).collect();
+        assert_eq!(lines, vec![1, 3]);
+    }
+
+    #[test]
+    fn positions_point_at_each_entry() {
+        let array = format!("[\n  {BODY},\n  {BODY}, {BODY}\n]");
+        let at: Vec<(usize, usize)> = parse_records(&array)
+            .expect("array")
+            .iter()
+            .map(|r| (r.position.line, r.position.column))
+            .collect();
+        let second = 3 + BODY.len() + 2;
+        assert_eq!(at, vec![(2, 3), (3, 3), (3, second)]);
+
+        // Columns count UTF-16 code units, as editors and SARIF do.
+        let wide = format!("[\"é😀\", {BODY}]");
+        let recs = parse_records(&wide).expect("wide");
+        assert_eq!(recs[0].position.column, 9);
+    }
+
+    #[test]
+    fn tape_entries_point_inside_the_tape() {
+        let tape = format!("{{\"interactions\": [\n{{\"request\": {{\"body\": {BODY}}}}}\n]}}");
+        let recs = parse_records(&tape).expect("tape");
+        assert_eq!(recs[0].position, Position { line: 2, column: 1 });
+        assert_eq!(
+            parse_records(BODY).expect("single")[0].position,
+            Position::default()
+        );
     }
 
     #[test]

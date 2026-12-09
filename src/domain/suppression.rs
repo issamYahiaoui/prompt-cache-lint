@@ -53,6 +53,7 @@ mod tests {
             rule,
             severity: Severity::Warning,
             request: "f#1".into(),
+            position: Default::default(),
             previous: None,
             model: "m".into(),
             location: location.into(),
