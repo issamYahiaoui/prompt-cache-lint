@@ -1,3 +1,12 @@
+## [0.6.0](https://github.com/issamYahiaoui/prompt-cache-lint/compare/v0.5.0...v0.6.0) (2026-12-09)
+
+### Features
+
+* **action:** upload the SARIF report to code scanning when asked ([6de9f06](https://github.com/issamYahiaoui/prompt-cache-lint/commit/6de9f06d32f578d08dadedd2653e61fda5415297))
+* add a SARIF 2.1.0 report for code scanning ([96cd279](https://github.com/issamYahiaoui/prompt-cache-lint/commit/96cd279eb554b80817e6f427dd365b6a85f520ff))
+* report the line and column where each request starts ([d3dfef2](https://github.com/issamYahiaoui/prompt-cache-lint/commit/d3dfef2f63e346d4e0d009bc7b2570accdc89e63))
+* **site:** publish the sample report as SARIF too ([185bdc0](https://github.com/issamYahiaoui/prompt-cache-lint/commit/185bdc04130bf48d669b57cf2a8fbf94dc7fbaa8))
+
 ## [0.5.0](https://github.com/issamYahiaoui/prompt-cache-lint/compare/v0.4.1...v0.5.0) (2026-12-08)
 
 ### Features
