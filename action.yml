@@ -20,10 +20,17 @@ inputs:
     description: "Optional config file with accepted findings; .thrift.toml at the workspace root is read without it."
     required: false
     default: ""
+  upload-sarif:
+    description: "true to upload the SARIF report to GitHub code scanning; needs the security-events: write permission."
+    required: false
+    default: "false"
 outputs:
   report:
     description: "Path to the JSON report."
     value: ${{ steps.lint.outputs.report }}
+  sarif:
+    description: "Path to the SARIF 2.1.0 report."
+    value: ${{ steps.lint.outputs.sarif }}
 runs:
   using: "composite"
   steps:
@@ -46,7 +53,29 @@ runs:
         [ -n "$CONFIG" ] && args+=(--config "$CONFIG")
         read -r -a paths <<< "$PATHS"
         report="$RUNNER_TEMP/thrift-report.json"
+        sarif="$RUNNER_TEMP/thrift.sarif"
         echo "report=$report" >> "$GITHUB_OUTPUT"
+        echo "sarif=$sarif" >> "$GITHUB_OUTPUT"
         "$bin" "${paths[@]}" "${args[@]}" --format json --fail-on never > "$report"
+        "$bin" "${paths[@]}" "${args[@]}" --format sarif --fail-on never > "$sarif"
         { echo '### Thrift: prompt cache report'; echo '```'; "$bin" "${paths[@]}" "${args[@]}" --no-color --fail-on never; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+    - name: Upload SARIF to code scanning
+      if: inputs.upload-sarif == 'true'
+      uses: github/codeql-action/upload-sarif@v4
+      with:
+        sarif_file: ${{ steps.lint.outputs.sarif }}
+        category: prompt-cache-lint
+    - name: Fail at the chosen severity
+      shell: bash
+      env:
+        PATHS: ${{ inputs.paths }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        PRICES: ${{ inputs.prices }}
+        CONFIG: ${{ inputs.config }}
+      run: |
+        bin="$RUNNER_TEMP/thrift/bin/prompt-cache-lint"
+        args=()
+        [ -n "$PRICES" ] && args+=(--prices "$PRICES")
+        [ -n "$CONFIG" ] && args+=(--config "$CONFIG")
+        read -r -a paths <<< "$PATHS"
         "$bin" "${paths[@]}" "${args[@]}" --no-color --fail-on "$FAIL_ON"

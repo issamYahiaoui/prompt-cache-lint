@@ -92,7 +92,15 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Run the GitHub Action on the clean fixtures
+        id: thrift
         uses: ./
         with:
           paths: fixtures/clean
           fail-on: warning
+      - name: The action wrote both reports
+        env:
+          REPORT: ${{ steps.thrift.outputs.report }}
+          SARIF: ${{ steps.thrift.outputs.sarif }}
+        run: |
+          jq -e '.findings == []' "$REPORT"
+          jq -e '.version == "2.1.0" and .runs[0].results == []' "$SARIF"

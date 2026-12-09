@@ -120,6 +120,24 @@ The action builds the binary, writes the text report to the job summary, exposes
 report as the `report` output and fails the step at the chosen severity. It reads
 `.thrift.toml` from the workspace root; pass `config:` to use another file.
 
+To see findings in the pull request's checks and the Security tab, upload the SARIF report
+to code scanning:
+
+```yaml
+permissions:
+  contents: read
+  security-events: write
+steps:
+  - uses: actions/checkout@v4
+  - uses: issamYahiaoui/prompt-cache-lint@v0
+    with:
+      paths: recordings/
+      upload-sarif: true
+```
+
+The SARIF file is written either way and exposed as the `sarif` output, so another upload
+step can use it. The upload runs before the step fails, so a failing run still reports.
+
 ### Price table
 
 Built in: [`prices/2026-12-02.json`](prices/2026-12-02.json), Anthropic prices read from
