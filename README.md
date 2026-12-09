@@ -67,7 +67,8 @@ exact bytes before and after, the cached tokens lost and the estimated extra spe
 prompt-cache-lint [OPTIONS] <PATHS>...
 
   <PATHS>              .json, .jsonl or .ndjson files, or directories of them
-  --format text|json   report format (JSON schema: docs/report-schema.md)
+  --format text|json|sarif
+                       report format (JSON and SARIF: docs/report-schema.md)
   --fail-on error|warning|never
                        lowest severity that exits 1 (default: error)
   --prices <FILE>      price table to use instead of the built-in one

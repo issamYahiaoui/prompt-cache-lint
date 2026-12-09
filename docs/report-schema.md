@@ -33,3 +33,22 @@ Each finding:
 
 Exit codes: `0` nothing at or above `--fail-on`, `1` findings at or above it, `2` unreadable
 input, bad price table, bad config file or bad arguments.
+
+## SARIF
+
+`prompt-cache-lint --format sarif` prints a [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html)
+log for GitHub code scanning and other SARIF viewers. It holds one run:
+
+- `tool.driver.rules[]`: the five rules, with descriptions and a default level
+  (`prefix-changed` is a warning, the others errors).
+- `results[]`: one per finding, in report order. `level` is the finding's severity;
+  `message.text` names the segment, the changed bytes and the estimated cost;
+  `locations[0]` points at the file and the line and column where the request starts, and
+  names the request and segment as a logical location; `properties` holds the finding as
+  it appears in the JSON report.
+- `invocations[0].workingDirectory`: the directory Thrift ran in, so a viewer can turn
+  absolute paths into repository paths. Relative input paths stay relative.
+- `properties.prices` and `properties.totals`: as in the JSON report.
+
+The log does not set `partialFingerprints`; GitHub's `upload-sarif` action computes them
+from the files. The exit code follows `--fail-on`, as with the other formats.

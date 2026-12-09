@@ -22,6 +22,8 @@ pub const EXIT_INPUT: u8 = 2;
 enum Format {
     Text,
     Json,
+    /// SARIF 2.1.0, for GitHub code scanning.
+    Sarif,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -106,6 +108,7 @@ fn run(cli: Cli) -> Result<u8, String> {
     let text = match cli.format {
         Format::Text => render::terminal::render(&report, color),
         Format::Json => render::json::render(&report),
+        Format::Sarif => render::sarif::render(&report, &cwd),
     };
     print!("{text}");
     Ok(exit_code(&report, cli.fail_on))
