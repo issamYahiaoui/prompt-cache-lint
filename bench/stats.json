@@ -1,9 +1,9 @@
 {
-  "source_lines": 1647,
-  "test_lines": 1270,
-  "tests": 67,
+  "source_lines": 1859,
+  "test_lines": 1403,
+  "tests": 76,
   "direct_dependencies": 6,
-  "test_wall_seconds": 0.42,
-  "line_coverage_percent": 98.0,
-  "binary_bytes": 2597592
+  "test_wall_seconds": 0.65,
+  "line_coverage_percent": 98.2,
+  "binary_bytes": 2642648
 }
