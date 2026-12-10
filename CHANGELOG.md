@@ -1,3 +1,11 @@
+## [0.7.0](https://github.com/issamYahiaoui/prompt-cache-lint/compare/v0.6.0...v0.7.0) (2026-12-10)
+
+### Features
+
+* **action:** pass a conversation key with the group-by input ([dafecdc](https://github.com/issamYahiaoui/prompt-cache-lint/commit/dafecdc755274e0da3bc6020c2c187af6ef8fb72))
+* **cli:** pair interleaved conversations with --group-by ([94b5149](https://github.com/issamYahiaoui/prompt-cache-lint/commit/94b5149e05a4f13aa98e12862467f77b2a88b848))
+* **readers:** split a log into one stream per conversation key ([25d1902](https://github.com/issamYahiaoui/prompt-cache-lint/commit/25d1902f0021dcd79a2c70c107d09aa438450c51))
+
 ## [0.6.0](https://github.com/issamYahiaoui/prompt-cache-lint/compare/v0.5.0...v0.6.0) (2026-12-09)
 
 ### Features
