@@ -26,6 +26,14 @@ so an `input` body is read only when its URL contains `/responses`, or when it h
 `instructions` or a list of input items (objects). A bare `{"model", "input": "text"}` with
 no URL is skipped as ambiguous.
 
+Conversation keys (added 2026-12-10): `--group-by <json-pointer>` splits each file into one
+stream per key value before linting, so the lint use case still pairs requests within a
+stream and does not know about keys. The pointer is resolved in the body first, then in the
+entry that wrapped it; the reader keeps that entry with the body taken out, so a large body
+is not held twice. Requests without the key form their own stream rather than being dropped,
+so a partly keyed log still reports everything. Keys are per file: two files are separate
+recordings even when their keys match.
+
 ## Consequences
 
 Most logging setups work without configuration. Verifying the reader against real

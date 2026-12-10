@@ -26,6 +26,8 @@ pub struct Recorded {
     pub position: Position,
     pub url: Option<String>,
     pub body: Value,
+    /// The entry that wrapped the body, with the body taken out; `None` for a bare body.
+    pub entry: Option<Value>,
 }
 
 const TAPE_KEYS: [&str; 3] = ["interactions", "entries", "requests"];
@@ -77,10 +79,11 @@ fn entries(doc: &RawValue) -> Vec<&RawValue> {
     vec![doc]
 }
 
-fn body_of(value: &Value) -> Option<Value> {
-    match value {
-        Value::String(s) => serde_json::from_str(s).ok(),
-        Value::Object(_) => Some(value.clone()),
+/// Take the body out of its entry: an object, or a JSON string holding one.
+fn take_body(slot: &mut Value) -> Option<Value> {
+    match slot.take() {
+        Value::String(s) => serde_json::from_str(&s).ok(),
+        value @ Value::Object(_) => Some(value),
         _ => None,
     }
 }
@@ -92,23 +95,31 @@ fn url_of(value: &Value) -> Option<String> {
         .map(str::to_string)
 }
 
-fn recorded(index: usize, position: Position, entry: Value) -> Option<Recorded> {
+fn recorded(index: usize, position: Position, mut entry: Value) -> Option<Recorded> {
     if super::body::is_request_body(&entry, None) {
         return Some(Recorded {
             index,
             position,
             url: None,
             body: entry,
+            entry: None,
         });
     }
-    let req = entry.get("request").unwrap_or(&entry);
-    let body = req.get("body").and_then(body_of)?;
-    let url = url_of(req).or_else(|| url_of(&entry));
+    let url = entry
+        .get("request")
+        .and_then(url_of)
+        .or_else(|| url_of(&entry));
+    let req = match entry.get_mut("request") {
+        Some(req) => req,
+        None => &mut entry,
+    };
+    let body = req.get_mut("body").and_then(take_body)?;
     super::body::is_request_body(&body, url.as_deref()).then_some(Recorded {
         index,
         position,
         url,
         body,
+        entry: Some(entry),
     })
 }
 
@@ -207,6 +218,11 @@ mod tests {
             recs[0].url.as_deref(),
             Some("https://api.anthropic.com/v1/messages")
         );
+        // The entry around the body is kept, without the body, for conversation keys.
+        let entry = recs[0].entry.as_ref().expect("wrapped");
+        assert_eq!(entry.pointer("/request/method"), Some(&Value::from("POST")));
+        assert_eq!(entry.pointer("/request/body"), Some(&Value::Null));
+        assert_eq!(parse_records(BODY).expect("bare")[0].entry, None);
     }
 
     #[test]

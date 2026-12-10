@@ -2,7 +2,7 @@
 
 use crate::domain::request::Request;
 
-/// Requests recorded in one file, in the order they were sent.
+/// Requests recorded in one file, or one conversation of it, in the order they were sent.
 #[derive(Debug, Clone, PartialEq)]
 pub struct RequestStream {
     pub name: String,
