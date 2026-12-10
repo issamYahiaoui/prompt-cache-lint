@@ -74,6 +74,8 @@ prompt-cache-lint [OPTIONS] <PATHS>...
   --prices <FILE>      price table to use instead of the built-in one
   --config <FILE>      accepted findings (default: ./.thrift.toml when present)
   --provider auto|anthropic|openai
+  --group-by <JSON-POINTER>
+                       pair requests by conversation key, e.g. /metadata/user_id
   --no-color           also honoured: NO_COLOR
 ```
 
@@ -85,6 +87,26 @@ one JSON object, an array or JSON Lines, or tapes with `interactions`/`entries`/
 whose `request.body` is an object or a JSON string. Non-LLM entries, such as embeddings
 calls, are skipped. For the Responses API, `instructions` and any leading `system` or
 `developer` input items form the system prompt, so editing them is a `system-changed` error.
+
+### Interleaved conversations
+
+Each request is compared with the previous request for the same model. Without a key, the
+previous request is the one before it in the same file, which is right for a log of one
+conversation and wrong for a log where several users' sessions are interleaved: every
+request is then compared with someone else's, and each different system prompt looks like
+a cache break. Name the field that identifies a conversation with `--group-by`, as a
+[JSON Pointer](https://www.rfc-editor.org/rfc/rfc6901):
+
+```sh
+prompt-cache-lint logs/ --group-by /metadata/user_id
+```
+
+Thrift looks the pointer up in the request body, then in the log entry around it (for
+example `/session_id` next to `request`), and pairs requests only within each key value,
+in file order. String values are used as written and other values as JSON. Requests
+without the key, or with `null`, are paired with each other. Keys do not cross files.
+[`fixtures/interleaved/`](fixtures/interleaved) and [`fixtures/split/`](fixtures/split)
+hold the same two conversations; with `--group-by` both give the same findings.
 
 ### Accepting a known finding
 
@@ -118,7 +140,8 @@ so a typo fails loudly instead of silencing nothing. The inline form
 
 The action builds the binary, writes the text report to the job summary, exposes the JSON
 report as the `report` output and fails the step at the chosen severity. It reads
-`.thrift.toml` from the workspace root; pass `config:` to use another file.
+`.thrift.toml` from the workspace root; pass `config:` to use another file, and `group-by:`
+to pair interleaved conversations by key.
 
 To see findings in the pull request's checks and the Security tab, upload the SARIF report
 to code scanning:
@@ -154,7 +177,7 @@ because the provider would not have cached it. Every report prints the table's d
 flowchart LR
   F[logs and tapes] --> R[readers: envelope, provider body]
   R --> Q[Request: ordered segments\ntools, system, messages]
-  Q --> P[pair with previous request\nsame model, same file]
+  Q --> P[pair with previous request\nsame model, same file\nand conversation key]
   P --> D[byte diff: first divergence,\nchanged bytes]
   P --> A[cache analysis:\nexpected vs actual hit]
   D --> RU[rules registry]
