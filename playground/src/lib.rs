@@ -47,6 +47,7 @@ pub fn lint_text(text: &str, provider: Option<Provider>) -> String {
             name: STREAM,
             text,
             provider,
+            group_by: None,
         };
         match source.load() {
             Ok(streams) => {

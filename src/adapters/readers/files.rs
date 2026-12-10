@@ -10,11 +10,13 @@ use crate::domain::request::Provider;
 const EXTENSIONS: [&str; 3] = ["json", "jsonl", "ndjson"];
 
 /// Reads every `.json`, `.jsonl` and `.ndjson` file under the given paths; each file is
-/// one stream.
+/// one stream, or one stream per conversation key with `group_by`.
 pub struct FileSource {
     pub paths: Vec<PathBuf>,
     /// Force a provider instead of detecting it per request.
     pub provider: Option<Provider>,
+    /// JSON Pointer to a conversation key inside each recorded request.
+    pub group_by: Option<String>,
 }
 
 fn io_error(path: &Path, source: std::io::Error) -> SourceError {
@@ -48,15 +50,16 @@ fn collect(path: &Path, out: &mut Vec<PathBuf>) -> Result<(), SourceError> {
 }
 
 impl FileSource {
-    fn read(&self, path: &Path) -> Result<RequestStream, SourceError> {
+    fn read(&self, path: &Path) -> Result<Vec<RequestStream>, SourceError> {
         let name = path.display().to_string();
         let text = fs::read_to_string(path).map_err(|e| io_error(path, e))?;
         TextSource {
             name: &name,
             text: &text,
             provider: self.provider,
+            group_by: self.group_by.as_deref(),
         }
-        .stream()
+        .streams()
     }
 }
 
@@ -66,7 +69,11 @@ impl RequestSource for FileSource {
         for p in &self.paths {
             collect(p, &mut files)?;
         }
-        files.iter().map(|f| self.read(f)).collect()
+        let mut streams = Vec::new();
+        for f in &files {
+            streams.extend(self.read(f)?);
+        }
+        Ok(streams)
     }
 }
 
@@ -84,6 +91,7 @@ mod tests {
         let source = FileSource {
             paths: vec![dir.path().to_path_buf()],
             provider: None,
+            group_by: None,
         };
         let streams = source.load().expect("loads");
         assert_eq!(streams.len(), 2);
@@ -105,6 +113,7 @@ mod tests {
         let source = FileSource {
             paths: vec!["/nonexistent/x.json".into()],
             provider: None,
+            group_by: None,
         };
         assert!(matches!(source.load(), Err(SourceError::Io { .. })));
     }
