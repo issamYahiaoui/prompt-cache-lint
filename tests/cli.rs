@@ -213,3 +213,59 @@ fn bad_config_file_exits_two() {
     ]);
     assert_eq!(out.status.code(), Some(2));
 }
+
+/// Findings without what depends on the file layout (ids, positions), in a stable order.
+fn comparable(report: &Value) -> Vec<Value> {
+    let mut out: Vec<Value> = report["findings"]
+        .as_array()
+        .expect("findings")
+        .iter()
+        .map(|f| {
+            let mut f = f.clone();
+            let obj = f.as_object_mut().expect("finding object");
+            for key in ["request", "previous", "line", "column"] {
+                obj.remove(key);
+            }
+            f
+        })
+        .collect();
+    out.sort_by_key(Value::to_string);
+    out
+}
+
+#[test]
+fn group_by_pairs_interleaved_conversations_like_split_files() {
+    let interleaved = "fixtures/interleaved/sessions.jsonl";
+    let out = run(&[
+        interleaved,
+        "--group-by",
+        "/metadata/user_id",
+        "--format",
+        "json",
+    ]);
+    let grouped: Value = serde_json::from_slice(&out.stdout).expect("valid JSON report");
+    assert_eq!(out.status.code(), Some(1));
+    let (split, split_code) = json_report("fixtures/split");
+    assert_eq!(split_code, 1);
+    assert_eq!(comparable(&grouped), comparable(&split));
+    assert_eq!(grouped["totals"], split["totals"]);
+    assert_eq!(
+        (grouped["requests"].clone(), grouped["pairs"].clone()),
+        (5.into(), 3.into())
+    );
+    assert_eq!(rules(&grouped, "error"), vec!["system-changed"]);
+    let f = &grouped["findings"][0];
+    assert_eq!(f["request"], format!("{interleaved}#4"));
+    assert_eq!(f["previous"], format!("{interleaved}#2"));
+
+    // In file order, each request is compared with the other customer's.
+    let (ungrouped, _) = json_report(interleaved);
+    assert_eq!(rules(&ungrouped, "error").len(), 4);
+}
+
+#[test]
+fn group_by_rejects_what_is_not_a_json_pointer() {
+    let out = run(&["fixtures/interleaved", "--group-by", "metadata.user_id"]);
+    assert_eq!(out.status.code(), Some(2));
+    assert!(String::from_utf8_lossy(&out.stderr).contains("JSON Pointer"));
+}

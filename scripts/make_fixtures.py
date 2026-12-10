@@ -80,3 +80,19 @@ jsonl("fixtures/responses/system-changed.jsonl", [
 os.makedirs("fixtures/accepted", exist_ok=True)
 DATED = "Policy as of 2026-11-01.\n" + POLICY
 jsonl("fixtures/accepted/docs-date.jsonl", [anthropic(DATED, m) for m in (c1, c2)])
+
+# grouped: two customers' conversations interleaved in one log, keyed by `metadata.user_id`.
+# Each customer has their own system prompt; Bob's is edited between his two calls.
+# `fixtures/split` holds the same conversations as one file per customer.
+def customer(user, system_text, msgs):
+    return dict(anthropic(system_text, msgs), metadata={"user_id": user})
+ALICE = POLICY + "\nCustomer: Alice, trade account, store 12."
+BOB = POLICY + "\nCustomer: Bob, retail account, store 4."
+BOB_EDITED = BOB.replace("at most four sentences", "at most three sentences", 1)
+alice = [customer("alice", ALICE, m) for m in (c1, c2, c3)]
+bob = [customer("bob", BOB, c1), customer("bob", BOB_EDITED, c2)]
+os.makedirs("fixtures/interleaved", exist_ok=True)
+os.makedirs("fixtures/split", exist_ok=True)
+jsonl("fixtures/interleaved/sessions.jsonl", [alice[0], bob[0], alice[1], bob[1], alice[2]])
+jsonl("fixtures/split/alice.jsonl", alice)
+jsonl("fixtures/split/bob.jsonl", bob)
