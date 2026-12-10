@@ -66,9 +66,26 @@ struct Cli {
     /// API family of the requests; `auto` detects it per request.
     #[arg(long, value_enum, default_value_t = ProviderArg::Auto)]
     provider: ProviderArg,
+    /// JSON Pointer to a conversation key, such as `/metadata/user_id`. Requests are then
+    /// compared only with earlier requests that have the same key value, so interleaved
+    /// conversations in one log are paired correctly. Looked up in the request body first,
+    /// then in the log entry around it.
+    #[arg(long, value_name = "JSON-POINTER", value_parser = json_pointer)]
+    group_by: Option<String>,
     /// Never colour the text report.
     #[arg(long)]
     no_color: bool,
+}
+
+/// A JSON Pointer (RFC 6901) is empty or starts with `/`; `~` only escapes `0` or `1`.
+fn json_pointer(s: &str) -> Result<String, String> {
+    let bad_escape = s
+        .match_indices('~')
+        .any(|(i, _)| !matches!(s.as_bytes().get(i + 1), Some(b'0' | b'1')));
+    if !s.starts_with('/') || bad_escape {
+        return Err("expected a JSON Pointer such as /metadata/user_id".to_string());
+    }
+    Ok(s.to_string())
 }
 
 fn exit_code(report: &Report, fail_on: FailOn) -> u8 {
@@ -99,6 +116,7 @@ fn run(cli: Cli) -> Result<u8, String> {
     let streams = FileSource {
         paths: cli.paths,
         provider,
+        group_by: cli.group_by,
     }
     .load()
     .map_err(|e| e.to_string())?;
@@ -122,5 +140,20 @@ pub fn main() -> ExitCode {
             eprintln!("prompt-cache-lint: {message}");
             ExitCode::from(EXIT_INPUT)
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::json_pointer;
+
+    #[test]
+    fn group_by_takes_only_json_pointers() {
+        assert!(json_pointer("/metadata/user_id").is_ok());
+        assert!(json_pointer("/a~1b/c~0d").is_ok());
+        assert!(json_pointer("metadata.user_id").is_err());
+        assert!(json_pointer("").is_err());
+        assert!(json_pointer("/a~2").is_err());
+        assert!(json_pointer("/a~").is_err());
     }
 }
