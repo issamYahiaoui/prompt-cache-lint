@@ -1,3 +1,10 @@
+## [0.8.0](https://github.com/issamYahiaoui/prompt-cache-lint/compare/v0.7.0...v0.8.0) (2026-12-11)
+
+### Features
+
+* **cost:** price 1-hour cache writes ([a37fd37](https://github.com/issamYahiaoui/prompt-cache-lint/commit/a37fd37164b108aafbad8f088ca412ec5923bbd8))
+* **readers:** keep the lifetime a cache breakpoint asks for ([2244761](https://github.com/issamYahiaoui/prompt-cache-lint/commit/224476193ab3543d26b60db9d9b6cd2bb923178d))
+
 ## [0.7.0](https://github.com/issamYahiaoui/prompt-cache-lint/compare/v0.6.0...v0.7.0) (2026-12-10)
 
 ### Features
