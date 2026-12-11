@@ -30,7 +30,7 @@ mod tests {
     use super::*;
     use crate::domain::finding::Severity;
     use crate::domain::request::test_support::*;
-    use crate::domain::request::{Provider, Request, SegmentKind};
+    use crate::domain::request::{CacheTtl, Provider, Request, SegmentKind};
     use crate::domain::rules::test_support::run;
 
     fn req(stamp: &str, breakpoint_on_system: bool) -> Request {
@@ -39,7 +39,7 @@ mod tests {
             "system[0]",
             &format!("Session {stamp}"),
         );
-        system.breakpoint = breakpoint_on_system;
+        system.breakpoint = breakpoint_on_system.then_some(CacheTtl::FiveMinutes);
         request(
             "r",
             Provider::Anthropic,

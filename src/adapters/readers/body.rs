@@ -4,7 +4,7 @@
 use serde::Deserialize;
 use serde_json::Value;
 
-use crate::domain::request::{Position, Provider, Request, Segment, SegmentKind};
+use crate::domain::request::{CacheTtl, Position, Provider, Request, Segment, SegmentKind};
 
 /// Text, or a list of content blocks.
 #[derive(Debug, Deserialize)]
@@ -31,14 +31,22 @@ struct AnthropicBody {
 }
 
 /// Remove `cache_control` (it marks a breakpoint, it is not prompt content) and
-/// return the canonical JSON text plus whether a breakpoint was present.
-fn canonical(block: &Value) -> (String, bool) {
+/// return the canonical JSON text plus the breakpoint's lifetime, if one was present.
+fn canonical(block: &Value) -> (String, Option<CacheTtl>) {
     let mut block = block.clone();
     let breakpoint = block
         .as_object_mut()
         .and_then(|o| o.remove("cache_control"))
-        .is_some();
+        .map(|c| ttl_of(&c));
     (block.to_string(), breakpoint)
+}
+
+/// `"ttl": "1h"` asks for a 1-hour entry; anything else gets the 5-minute default.
+fn ttl_of(cache_control: &Value) -> CacheTtl {
+    match cache_control.get("ttl").and_then(Value::as_str) {
+        Some("1h") => CacheTtl::OneHour,
+        _ => CacheTtl::FiveMinutes,
+    }
 }
 
 fn block_segment(kind: SegmentKind, label: String, block: &Value) -> Segment {
@@ -62,7 +70,7 @@ fn content_segments(kind: SegmentKind, label: &str, content: &Content) -> Vec<Se
             kind,
             label: label.to_string(),
             text: text.clone(),
-            breakpoint: false,
+            breakpoint: None,
             tool_name: None,
         }],
         Content::Blocks(blocks) => blocks
@@ -184,9 +192,27 @@ mod tests {
         let labels: Vec<&str> = r.segments.iter().map(|s| s.label.as_str()).collect();
         assert_eq!(labels, vec!["tools[0]", "system[0]", "messages[0]"]);
         assert_eq!(r.segments[1].text, "Be brief.");
-        assert!(r.segments[1].breakpoint);
+        assert_eq!(r.segments[1].breakpoint, Some(CacheTtl::FiveMinutes));
+        assert_eq!(r.segments[0].breakpoint, None);
         assert_eq!(r.tool_names(), vec!["search"]);
         assert!(!r.segments[0].text.contains("cache_control"));
+    }
+
+    #[test]
+    fn one_hour_ttl_is_read_from_cache_control() {
+        let body = json!({
+            "model": "claude-sonnet-5-5",
+            "max_tokens": 10,
+            "tools": [{"name": "search", "cache_control": {"type": "ephemeral", "ttl": "1h"}}],
+            "system": [{"type": "text", "text": "Be brief.",
+                        "cache_control": {"type": "ephemeral", "ttl": "5m"}}],
+            "messages": [{"role": "user", "content": "hi"}]
+        });
+        let r = parse("x#1".into(), Provider::Anthropic, body).expect("parses");
+        assert_eq!(r.segments[0].breakpoint, Some(CacheTtl::OneHour));
+        assert_eq!(r.segments[1].breakpoint, Some(CacheTtl::FiveMinutes));
+        assert!(!r.segments[0].text.contains("ttl"));
+        assert_eq!(r.last_one_hour_end(), Some(r.offsets()[1]));
     }
 
     #[test]

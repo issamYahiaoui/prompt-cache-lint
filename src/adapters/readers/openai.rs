@@ -79,7 +79,7 @@ fn item_segments(
             kind,
             label,
             text,
-            breakpoint: false,
+            breakpoint: None,
             tool_name: None,
         });
     }
@@ -108,7 +108,7 @@ fn responses(id: String, body: Value) -> Result<Request, String> {
             kind: SegmentKind::System,
             label: "instructions".to_string(),
             text: instructions,
-            breakpoint: false,
+            breakpoint: None,
             tool_name: None,
         });
     }
@@ -117,7 +117,7 @@ fn responses(id: String, body: Value) -> Result<Request, String> {
             kind: SegmentKind::Message,
             label: "input".to_string(),
             text: format!("user: {text}"),
-            breakpoint: false,
+            breakpoint: None,
             tool_name: None,
         }),
         ResponsesInput::Items(items) => segments.extend(item_segments("input", items, false)?),
