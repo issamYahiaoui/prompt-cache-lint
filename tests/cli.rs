@@ -142,6 +142,22 @@ fn change_below_minimum_cacheable_length_loses_no_tokens() {
 }
 
 #[test]
+fn one_hour_breakpoint_miss_is_priced_at_the_one_hour_write() {
+    let (five, _) = json_report("fixtures/broken/system-changed.jsonl");
+    let (hour, code) = json_report("fixtures/one-hour/system-changed.jsonl");
+    assert_eq!(code, 1);
+    assert_eq!(rules(&hour, "error"), vec!["system-changed".to_string()]);
+    let (f5, f1) = (&five["findings"][0], &hour["findings"][0]);
+    assert_eq!(f1["lost_tokens"], f5["lost_tokens"]);
+    let tokens = f1["lost_tokens"].as_f64().expect("tokens");
+    let usd = |f: &Value| f["wasted_usd"].as_f64().expect("priced");
+    // claude-sonnet-5-5: 1-hour write 4.00, 5-minute write 2.50, read 0.10 per million.
+    let expected = |write: f64| (tokens * (write - 0.1)).round() / 1e6;
+    assert!((usd(f1) - expected(4.0)).abs() < 1e-9, "{}", usd(f1));
+    assert!((usd(f5) - expected(2.5)).abs() < 1e-9, "{}", usd(f5));
+}
+
+#[test]
 fn openai_responses_instructions_change_is_system_changed() {
     let (report, code) = json_report("fixtures/responses/system-changed.jsonl");
     assert_eq!(code, 1);
