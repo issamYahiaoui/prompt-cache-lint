@@ -11,9 +11,10 @@ TOOLS_A = [
  {"name": "check_stock", "description": "Stock level of a product at a store.", "input_schema": {"type": "object", "properties": {"sku": {"type": "string"}, "store": {"type": "string"}}, "required": ["sku"]}},
  {"name": "escalate", "description": "Hand the conversation to a human.", "input_schema": {"type": "object", "properties": {"reason": {"type": "string"}}, "required": ["reason"]}},
 ]
-def anthropic(system_text, msgs, tools=TOOLS_A, model="claude-sonnet-5-5"):
+def anthropic(system_text, msgs, tools=TOOLS_A, model="claude-sonnet-5-5", ttl=None):
+    cache_control = {"type": "ephemeral", **({"ttl": ttl} if ttl else {})}
     return {"model": model, "max_tokens": 512, "tools": tools,
-            "system": [{"type": "text", "text": system_text, "cache_control": {"type": "ephemeral"}}],
+            "system": [{"type": "text", "text": system_text, "cache_control": cache_control}],
             "messages": msgs}
 def openai(system_text, msgs, model="claude-haiku-5-5"):
     return {"model": model, "messages": [{"role": "system", "content": system_text}] + msgs}
@@ -61,6 +62,12 @@ os.makedirs("fixtures/short", exist_ok=True)
 SHORT = "You are the support assistant for a hardware store. Answer in at most four sentences."
 jsonl("fixtures/short/system-changed.jsonl", [
     anthropic(SHORT, c1, []), anthropic(SHORT.replace("four", "three"), c2, [])])
+
+# one-hour: the system-changed pair with a 1-hour breakpoint, so the miss costs the 1-hour write
+os.makedirs("fixtures/one-hour", exist_ok=True)
+jsonl("fixtures/one-hour/system-changed.jsonl", [
+    anthropic(POLICY, c1, ttl="1h"),
+    anthropic(POLICY.replace("at most four sentences", "at most three sentences", 1), c2, ttl="1h")])
 
 # OpenAI Responses API: `instructions` is the system prompt, `input` holds the turns
 TOOLS_RESPONSES = [{"type": "function", "name": t["name"], "description": t["description"],

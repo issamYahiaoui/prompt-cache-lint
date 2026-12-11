@@ -18,6 +18,16 @@ pub enum SegmentKind {
     Message,
 }
 
+/// How long a cache entry written at a breakpoint lives. Longer entries cost more to write.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum CacheTtl {
+    /// The default `ephemeral` entry.
+    #[default]
+    FiveMinutes,
+    /// `cache_control.ttl = "1h"`.
+    OneHour,
+}
+
 /// One block of the prompt, in the order the provider renders it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Segment {
@@ -27,8 +37,8 @@ pub struct Segment {
     /// The bytes this block contributes to the prompt: raw text for text blocks,
     /// canonical JSON otherwise.
     pub text: String,
-    /// True when the block carries a cache breakpoint.
-    pub breakpoint: bool,
+    /// Set when the block carries a cache breakpoint, with the lifetime it asks for.
+    pub breakpoint: Option<CacheTtl>,
     /// Tool name, set for `SegmentKind::Tool`.
     pub tool_name: Option<String>,
 }
@@ -98,13 +108,24 @@ impl Request {
         self.segments
             .iter()
             .enumerate()
-            .filter(|(_, s)| s.breakpoint)
+            .filter(|(_, s)| s.breakpoint.is_some())
             .map(|(i, _)| offsets[i + 1])
             .collect()
     }
 
+    /// End offset of the last breakpoint that asks for a 1-hour entry, if any.
+    pub fn last_one_hour_end(&self) -> Option<usize> {
+        let offsets = self.offsets();
+        self.segments
+            .iter()
+            .enumerate()
+            .filter(|(_, s)| s.breakpoint == Some(CacheTtl::OneHour))
+            .map(|(i, _)| offsets[i + 1])
+            .max()
+    }
+
     pub fn has_breakpoints(&self) -> bool {
-        self.segments.iter().any(|s| s.breakpoint)
+        self.segments.iter().any(|s| s.breakpoint.is_some())
     }
 
     pub fn tool_names(&self) -> Vec<&str> {
@@ -144,7 +165,7 @@ pub(crate) mod test_support {
             kind,
             label: label.to_string(),
             text: text.to_string(),
-            breakpoint: false,
+            breakpoint: None,
             tool_name: None,
         }
     }
@@ -154,7 +175,7 @@ pub(crate) mod test_support {
             kind: SegmentKind::Tool,
             label: format!("tools[{name}]"),
             text: format!("{{\"name\":\"{name}\"}}"),
-            breakpoint: false,
+            breakpoint: None,
             tool_name: Some(name.to_string()),
         }
     }
