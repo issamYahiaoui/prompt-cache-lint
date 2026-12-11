@@ -6,7 +6,7 @@ use serde::Serialize;
 
 use super::ports::RequestStream;
 use crate::domain::analysis::{CacheOutcome, analyse};
-use crate::domain::cost::{PriceTable, estimate_tokens, wasted_usd};
+use crate::domain::cost::{LostTokens, PriceTable, estimate_tokens, wasted_usd};
 use crate::domain::diff::diverge;
 use crate::domain::finding::{Finding, Severity};
 use crate::domain::request::Request;
@@ -101,10 +101,14 @@ fn price(findings: &mut [Finding], outcome: CacheOutcome, cur: &Request, prices:
     let Some(f) = findings.iter_mut().find(|f| f.explains_divergence) else {
         return;
     };
-    f.lost_tokens = estimate_tokens(outcome.lost_bytes());
+    let lost = LostTokens {
+        total: estimate_tokens(outcome.lost_bytes()),
+        one_hour: estimate_tokens(outcome.lost_one_hour_bytes()),
+    };
+    f.lost_tokens = lost.total;
     f.wasted_usd = prices
         .lookup(&cur.model)
-        .map(|p| wasted_usd(p, cur.provider, f.lost_tokens));
+        .map(|p| wasted_usd(p, cur.provider, lost));
 }
 
 /// Lint every stream. Each request is compared with the previous request for the same
@@ -178,7 +182,7 @@ mod tests {
     use crate::domain::cost::ModelPrice;
     use crate::domain::finding::RuleId;
     use crate::domain::request::test_support::*;
-    use crate::domain::request::{Provider, SegmentKind};
+    use crate::domain::request::{CacheTtl, Provider, SegmentKind};
 
     fn prices() -> PriceTable {
         PriceTable {
@@ -188,6 +192,7 @@ mod tests {
                 id: "claude-sonnet-5-5".into(),
                 input: 2.0,
                 cache_write: 2.5,
+                cache_write_1h: Some(4.0),
                 cache_read: 0.1,
                 output: 10.0,
                 min_cache_tokens: Some(512),
@@ -197,7 +202,7 @@ mod tests {
 
     fn req(id: &str, system: &str) -> Request {
         let mut s = seg(SegmentKind::System, "system[0]", system);
-        s.breakpoint = true;
+        s.breakpoint = Some(CacheTtl::FiveMinutes);
         request(
             id,
             Provider::Anthropic,
@@ -219,6 +224,26 @@ mod tests {
         assert_eq!(f.lost_tokens, 1000);
         assert!((f.wasted_usd.unwrap_or_default() - 0.0024).abs() < 1e-9);
         assert_eq!(report.worst(), Some(Severity::Error));
+    }
+
+    #[test]
+    fn system_change_under_one_hour_breakpoint_is_priced_at_the_one_hour_write() {
+        let one_hour = |id: &str, system: &str| {
+            let mut r = req(id, system);
+            r.segments[0].breakpoint = Some(CacheTtl::OneHour);
+            r
+        };
+        let stream = RequestStream {
+            name: "s".into(),
+            requests: vec![
+                one_hour("1", &"x".repeat(4000)),
+                one_hour("2", &"y".repeat(4000)),
+            ],
+        };
+        let f = &lint(&[stream], &prices(), &[]).findings[0];
+        assert_eq!(f.lost_tokens, 1000);
+        // 1000 tokens at 4.0 - 0.1 per million, against 2.5 - 0.1 for a 5-minute entry.
+        assert!((f.wasted_usd.unwrap_or_default() - 0.0039).abs() < 1e-9);
     }
 
     #[test]

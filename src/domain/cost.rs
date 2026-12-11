@@ -12,6 +12,10 @@ pub struct ModelPrice {
     pub input: f64,
     /// Price of writing a token to cache (5-minute cache).
     pub cache_write: f64,
+    /// Price of writing a token to the 1-hour cache. Tables written before it was
+    /// tracked leave it out; the provider then charges twice the input price.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cache_write_1h: Option<f64>,
     pub cache_read: f64,
     pub output: f64,
     /// Shortest prompt prefix, in tokens, the provider caches for this model. Shorter
@@ -28,6 +32,21 @@ pub struct PriceTable {
     /// Where the prices were read.
     pub source: String,
     pub models: Vec<ModelPrice>,
+}
+
+impl ModelPrice {
+    /// 1-hour write price: the table's value, or twice the input price when absent.
+    pub fn one_hour_write(&self) -> f64 {
+        self.cache_write_1h.unwrap_or(self.input * 2.0)
+    }
+}
+
+/// Cached tokens a request lost, and how many of them go back into a 1-hour entry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct LostTokens {
+    pub total: u64,
+    /// Part of `total` written again at the 1-hour price; never more than `total`.
+    pub one_hour: u64,
 }
 
 impl PriceTable {
@@ -54,15 +73,21 @@ pub fn estimate_tokens(bytes: usize) -> u64 {
     bytes.div_ceil(4) as u64
 }
 
-/// Extra spend caused by sending `tokens` uncached instead of reading them from cache,
-/// rounded to a millionth of a dollar. With explicit caching a miss writes the cache
-/// again, so a miss costs the write price.
-pub fn wasted_usd(price: &ModelPrice, provider: Provider, tokens: u64) -> f64 {
-    let miss = match provider {
-        Provider::Anthropic => price.cache_write,
-        Provider::Openai => price.input,
+/// Extra spend caused by sending `lost` tokens uncached instead of reading them from
+/// cache, rounded to a millionth of a dollar. With explicit caching a miss writes the cache
+/// again, so a miss costs the write price of the entry's lifetime; automatic caching has
+/// no lifetime choice and a miss costs the input price.
+pub fn wasted_usd(price: &ModelPrice, provider: Provider, lost: LostTokens) -> f64 {
+    let per_million =
+        |tokens: u64, miss: f64| tokens as f64 / 1_000_000.0 * (miss - price.cache_read);
+    let usd = match provider {
+        Provider::Anthropic => {
+            let one_hour = lost.one_hour.min(lost.total);
+            per_million(one_hour, price.one_hour_write())
+                + per_million(lost.total - one_hour, price.cache_write)
+        }
+        Provider::Openai => per_million(lost.total, price.input),
     };
-    let usd = tokens as f64 / 1_000_000.0 * (miss - price.cache_read);
     (usd * 1e6).round() / 1e6
 }
 
@@ -75,6 +100,7 @@ mod tests {
             id: id.to_string(),
             input,
             cache_write: input * 1.25,
+            cache_write_1h: None,
             cache_read: input / 10.0,
             output: input * 5.0,
             min_cache_tokens: None,
@@ -102,10 +128,36 @@ mod tests {
     fn waste_uses_write_price_for_explicit_caching() {
         let t = table();
         let p = t.lookup("claude-opus-5").expect("priced");
-        let explicit = wasted_usd(p, Provider::Anthropic, 1_000_000);
-        let automatic = wasted_usd(p, Provider::Openai, 1_000_000);
+        let million = LostTokens {
+            total: 1_000_000,
+            one_hour: 0,
+        };
+        let explicit = wasted_usd(p, Provider::Anthropic, million);
+        let automatic = wasted_usd(p, Provider::Openai, million);
         assert!((explicit - 5.75).abs() < 1e-9);
         assert!((automatic - 4.5).abs() < 1e-9);
         assert_eq!(estimate_tokens(9), 3);
+    }
+
+    #[test]
+    fn one_hour_writes_use_the_one_hour_price() {
+        let mut p = table().lookup("claude-opus-5").expect("priced").clone();
+        let split = LostTokens {
+            total: 1_000_000,
+            one_hour: 400_000,
+        };
+        // Absent from the table: twice the input price, 10.0.
+        // 0.4 * (10.0 - 0.5) + 0.6 * (6.25 - 0.5) = 3.8 + 3.45
+        assert!((wasted_usd(&p, Provider::Anthropic, split) - 7.25).abs() < 1e-9);
+        p.cache_write_1h = Some(12.0);
+        // 0.4 * (12.0 - 0.5) + 0.6 * 5.75 = 4.6 + 3.45
+        assert!((wasted_usd(&p, Provider::Anthropic, split) - 8.05).abs() < 1e-9);
+        // Automatic caching has no 1-hour entries.
+        assert!((wasted_usd(&p, Provider::Openai, split) - 4.5).abs() < 1e-9);
+        let all = LostTokens {
+            total: 10,
+            one_hour: 99,
+        };
+        assert!((wasted_usd(&p, Provider::Anthropic, all) - 0.000115).abs() < 1e-12);
     }
 }
