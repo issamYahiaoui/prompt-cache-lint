@@ -1,6 +1,6 @@
 # 2. How cache reuse and wasted spend are estimated
 
-Date: 2026-12-01, amended 2026-12-02. Status: accepted.
+Date: 2026-12-01, amended 2026-12-02 and 2026-12-11. Status: accepted.
 
 ## Context
 
@@ -30,7 +30,11 @@ to estimate what a request should have read from cache and what it lost.
   still raises its finding, with no lost tokens and a note saying why. Models without a
   minimum in the table use none.
 - A lost token costs `cache_write - cache_read` with explicit caching (a miss rewrites the
-  cache) and `input - cache_read` with automatic caching. Totals are per observed request;
+  cache) and `input - cache_read` with automatic caching. A breakpoint with `ttl: "1h"`
+  rewrites a 1-hour entry at `cache_write_1h`. With mixed lifetimes the provider bills
+  everything from the last hit to the last 1-hour breakpoint as 1-hour writes and the rest
+  as 5-minute writes; lost tokens are split the same way, using the current request's
+  breakpoints, because that request pays for the rewrite. Totals are per observed request;
   nothing is extrapolated.
 - The cost goes to the finding that explains the divergence. When no rule explains it, a
   `prefix-changed` warning carries it, so every lost token is accounted for.
@@ -38,6 +42,6 @@ to estimate what a request should have read from cache and what it lost.
 ## Consequences
 
 Numbers are estimates with stated rules, good for ranking problems and for CI gates, not
-for invoicing. The 1-hour cache, cache lookback windows and
+for invoicing. Cache lookback windows and
 OpenAI's 128-token granularity are not modelled yet. Because tokens are estimated from bytes, a prompt
 close to its minimum may be judged on the wrong side of it.

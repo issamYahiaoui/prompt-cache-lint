@@ -163,12 +163,19 @@ step can use it. The upload runs before the step fails, so a failing run still r
 
 ### Price table
 
-Built in: [`prices/2026-12-02.json`](prices/2026-12-02.json), Anthropic prices read from
+Built in: [`prices/2026-12-11.json`](prices/2026-12-11.json), Anthropic prices read from
 the [official pricing page](https://platform.claude.com/docs/en/about-claude/pricing) on
-**2026-12-02**, with each model's
+**2026-12-11**, with each model's
 [minimum cacheable length](https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-limitations).
 A change inside a prefix shorter than that minimum is still reported, but costs nothing,
-because the provider would not have cached it. Every report prints the table's date. To update it, follow
+because the provider would not have cached it.
+
+A miss on an explicit breakpoint writes the cache again, so lost tokens are priced at the
+write price minus the read price. Breakpoints with `"cache_control": {"type": "ephemeral",
+"ttl": "1h"}` write a 1-hour entry, which costs more (`cache_write_1h`, twice the input
+price), so the same miss wastes more. When a request mixes lifetimes, lost tokens up to its
+last 1-hour breakpoint are priced as 1-hour writes and the rest as 5-minute writes, the way
+the provider bills them. A `--prices` file without `cache_write_1h` uses twice its `input`. Every report prints the table's date. To update it, follow
 [`prices/README.md`](prices/README.md); to use your own prices now, pass `--prices`.
 
 ## How it works

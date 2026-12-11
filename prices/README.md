@@ -1,7 +1,7 @@
 # Price tables
 
-`2026-12-02.json` is compiled into the binary. Prices are USD per million tokens, read from
-<https://platform.claude.com/docs/en/about-claude/pricing> on 2026-12-02. Minimum cacheable
+`2026-12-11.json` is compiled into the binary. Prices are USD per million tokens, read from
+<https://platform.claude.com/docs/en/about-claude/pricing> on 2026-12-11. Minimum cacheable
 lengths were read from
 <https://platform.claude.com/docs/en/build-with-claude/prompt-caching#cache-limitations> the
 same day. Older files are kept as history.
@@ -10,6 +10,7 @@ same day. Older files are kept as history.
 |---|---|
 | `input` | Base input price |
 | `cache_write` | 5-minute cache write |
+| `cache_write_1h` | 1-hour cache write (optional; absent means twice `input`) |
 | `cache_read` | Cache hit and refresh |
 | `output` | Output price |
 | `min_cache_tokens` | Shortest prefix the provider caches, in tokens (optional; absent means no minimum) |
