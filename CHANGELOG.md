@@ -1,3 +1,10 @@
+## [0.9.0](https://github.com/issamYahiaoui/prompt-cache-lint/compare/v0.8.0...v0.9.0) (2026-12-14)
+
+### Features
+
+* **prices:** price Bedrock and Vertex AI model ids as their Claude API id ([973f344](https://github.com/issamYahiaoui/prompt-cache-lint/commit/973f3441a39c482f4c5c911935c1245bd153332c))
+* **readers:** read Messages bodies sent through Bedrock and Vertex AI ([c21cf5a](https://github.com/issamYahiaoui/prompt-cache-lint/commit/c21cf5a3ff341c7eb0d6185ec26a0efb13c60036))
+
 ## [0.8.0](https://github.com/issamYahiaoui/prompt-cache-lint/compare/v0.7.0...v0.8.0) (2026-12-11)
 
 ### Features
