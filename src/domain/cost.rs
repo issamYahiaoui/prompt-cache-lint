@@ -57,8 +57,11 @@ impl PriceTable {
             .unwrap_or(0)
     }
 
-    /// Exact id, or the longest id that prefixes `model` followed by `-`.
+    /// Exact id, or the longest id that prefixes `model` followed by `-`, after reducing a
+    /// Bedrock or Vertex AI id to the Claude API id it names (see [`api_model_id`]).
     pub fn lookup(&self, model: &str) -> Option<&ModelPrice> {
+        let model = api_model_id(model);
+        let model = model.as_str();
         self.models
             .iter()
             .filter(|p| {
@@ -66,6 +69,32 @@ impl PriceTable {
             })
             .max_by_key(|p| p.id.len())
     }
+}
+
+/// The Claude API id behind a Bedrock or Vertex AI model id, so one price table covers all
+/// three. Bedrock: an inference profile ARN keeps the part after its last `/`, a
+/// `global.`/`us.`/`eu.`/... routing prefix and the `anthropic.` vendor prefix go, and so does
+/// a `-v1` or `-v1:0` version suffix. Vertex AI: a resource path keeps its last segment and
+/// the `@` before a snapshot date becomes `-`. Other ids come back unchanged.
+pub fn api_model_id(model: &str) -> String {
+    let id = model.rsplit('/').next().unwrap_or(model);
+    let id = match id.find("anthropic.") {
+        Some(at) if at == 0 || id[..at].ends_with('.') => &id[at + "anthropic.".len()..],
+        _ => id,
+    };
+    let id = match id.rsplit_once(':') {
+        Some((head, tail)) if is_digits(tail) => head,
+        _ => id,
+    };
+    let id = match id.rsplit_once("-v") {
+        Some((head, tail)) if is_digits(tail) => head,
+        _ => id,
+    };
+    id.replacen('@', "-", 1)
+}
+
+fn is_digits(text: &str) -> bool {
+    !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit())
 }
 
 /// Tokens estimated from bytes: four bytes per token, rounded up.
@@ -122,6 +151,45 @@ mod tests {
         );
         assert!(t.lookup("claude-opus-50").is_none());
         assert!(t.lookup("gpt-x").is_none());
+    }
+
+    #[test]
+    fn platform_ids_price_as_their_claude_api_id() {
+        for (platform, api) in [
+            ("global.anthropic.claude-opus-5-5", "claude-opus-5-5"),
+            ("us.anthropic.claude-opus-5", "claude-opus-5"),
+            ("anthropic.claude-opus-4-6-v1", "claude-opus-4-6"),
+            (
+                "jp.anthropic.claude-haiku-4-5-20251001-v1:0",
+                "claude-haiku-4-5-20251001",
+            ),
+            (
+                "arn:aws:bedrock:us-east-1:123456789012:inference-profile/eu.anthropic.claude-sonnet-5-5",
+                "claude-sonnet-5-5",
+            ),
+            ("claude-haiku-4-5@20251001", "claude-haiku-4-5-20251001"),
+            (
+                "projects/p/locations/global/publishers/anthropic/models/claude-opus-5-5",
+                "claude-opus-5-5",
+            ),
+            ("claude-opus-5-5", "claude-opus-5-5"),
+            ("gpt-5", "gpt-5"),
+            ("notanthropic.claude-opus-5", "notanthropic.claude-opus-5"),
+            ("my-model-vx", "my-model-vx"),
+        ] {
+            assert_eq!(api_model_id(platform), api, "{platform}");
+        }
+        let t = table();
+        assert_eq!(
+            t.lookup("global.anthropic.claude-opus-5-5")
+                .map(|p| p.input),
+            Some(4.0)
+        );
+        assert_eq!(
+            t.lookup("claude-opus-5@20260101").map(|p| p.input),
+            Some(5.0)
+        );
+        assert!(t.lookup("unknown").is_none());
     }
 
     #[test]
