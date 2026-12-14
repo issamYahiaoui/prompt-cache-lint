@@ -5,9 +5,10 @@
 //! - JSON Lines, one body or entry per line;
 //! - a tape object holding `interactions`, `entries` or `requests`.
 //!
-//! A body is an Anthropic Messages, OpenAI Chat Completions or OpenAI Responses request.
-//! An entry is a body, or an object with a `request` holding `body` (object or JSON
-//! string) and optionally `url`, `uri` or `path`. Entries without an LLM request body
+//! A body is an Anthropic Messages, OpenAI Chat Completions or OpenAI Responses request,
+//! or a Messages body sent through Amazon Bedrock or Vertex AI (model id in the URL or in
+//! `modelId`). An entry is a body, or an object with a `request` holding `body` (object or
+//! JSON string) and optionally `url`, `uri` or `path`. Entries without an LLM request body
 //! (a model listing, a health check) are skipped.
 
 use std::collections::HashMap;
@@ -15,6 +16,7 @@ use std::collections::HashMap;
 use serde_json::Value;
 use serde_json::value::RawValue;
 
+use super::platform;
 use crate::domain::request::Position;
 
 /// One recorded request: where it starts in its file, the URL if the recording kept it,
@@ -96,6 +98,7 @@ fn url_of(value: &Value) -> Option<String> {
 }
 
 fn recorded(index: usize, position: Position, mut entry: Value) -> Option<Recorded> {
+    platform::adopt_model(&mut entry, None, None);
     if super::body::is_request_body(&entry, None) {
         return Some(Recorded {
             index,
@@ -113,7 +116,8 @@ fn recorded(index: usize, position: Position, mut entry: Value) -> Option<Record
         Some(req) => req,
         None => &mut entry,
     };
-    let body = req.get_mut("body").and_then(take_body)?;
+    let mut body = req.get_mut("body").and_then(take_body)?;
+    platform::adopt_model(&mut body, url.as_deref(), Some(&entry));
     super::body::is_request_body(&body, url.as_deref()).then_some(Recorded {
         index,
         position,
@@ -239,6 +243,31 @@ mod tests {
         assert_eq!(recs.len(), 1);
         assert_eq!(recs[0].index, 2);
         assert_eq!(recs[0].url.as_deref(), Some("/v1/responses"));
+    }
+
+    #[test]
+    fn reads_bedrock_and_vertex_bodies_with_the_model_from_the_call() {
+        let body = r#"{"anthropic_version":"bedrock-2023-05-31","max_tokens":5,"messages":[{"role":"user","content":"hi"}]}"#;
+        let log = format!(
+            r#"{{"request":{{"url":"/model/us.anthropic.claude-opus-5/invoke","body":{body}}}}}
+{{"modelId":"global.anthropic.claude-sonnet-5-5","body":{}}}
+{body}
+{{"request":{{"url":"/model/amazon.nova-lite-v1%3A0/invoke","body":{{"inputText":"hi"}}}}}}"#,
+            serde_json::to_string(body).expect("string")
+        );
+        let recs = parse_records(&log).expect("log");
+        let models: Vec<&str> = recs
+            .iter()
+            .map(|r| r.body["model"].as_str().expect("model"))
+            .collect();
+        assert_eq!(
+            models,
+            vec![
+                "us.anthropic.claude-opus-5",
+                "global.anthropic.claude-sonnet-5-5",
+                "unknown"
+            ]
+        );
     }
 
     #[test]

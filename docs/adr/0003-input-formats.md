@@ -34,6 +34,15 @@ is not held twice. Requests without the key form their own stream rather than be
 so a partly keyed log still reports everything. Keys are per file: two files are separate
 recordings even when their keys match.
 
+Bedrock and Vertex AI (added 2026-12-14): both platforms take the Messages body with the
+model id moved into the URL and an `anthropic_version` in the body. A body with
+`anthropic_version`, `messages` and no `model` gets its model id back from the recorded
+URL (`/model/{id}/invoke[-with-response-stream]`, percent-decoded, or
+`/publishers/anthropic/models/{id}:[stream]rawPredict`), else from a `modelId` beside the
+body, else `unknown`; it is then read as an ordinary Anthropic request. The id is kept as
+recorded, so the report names what was called and requests to different inference profiles
+are not paired. Bedrock's `Converse` API has its own body shape and is out of scope.
+
 ## Consequences
 
 Most logging setups work without configuration. Verifying the reader against real

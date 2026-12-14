@@ -1,5 +1,5 @@
-//! Provider request bodies (Anthropic Messages, OpenAI Chat Completions and Responses) to
-//! `Request`.
+//! Provider request bodies (Anthropic Messages, also through Bedrock and Vertex AI, and OpenAI
+//! Chat Completions and Responses) to `Request`.
 
 use serde::Deserialize;
 use serde_json::Value;
@@ -127,12 +127,13 @@ pub fn detect(url: Option<&str>, body: &Value) -> Provider {
         if url.contains("/chat/completions") || url.contains("/responses") {
             return Provider::Openai;
         }
-        if url.contains("/messages") {
+        if url.contains("/messages") || super::platform::is_platform_url(url) {
             return Provider::Anthropic;
         }
     }
     let text = body.to_string();
     let anthropic_shape = body.get("system").is_some()
+        || body.get("anthropic_version").is_some()
         || text.contains("\"cache_control\"")
         || text.contains("\"input_schema\"");
     if anthropic_shape {
@@ -240,6 +241,27 @@ mod tests {
         assert_eq!(
             detect(Some("https://api.openai.com/v1/responses"), &body),
             Provider::Openai
+        );
+    }
+
+    #[test]
+    fn platform_calls_are_anthropic() {
+        let body = json!({"model": "m", "anthropic_version": "vertex-2023-10-16", "messages": []});
+        assert_eq!(detect(None, &body), Provider::Anthropic);
+        let plain = json!({"model": "m", "messages": []});
+        assert_eq!(
+            detect(
+                Some("/model/global.anthropic.claude-opus-5-5/invoke"),
+                &plain
+            ),
+            Provider::Anthropic
+        );
+        assert_eq!(
+            detect(
+                Some("/publishers/anthropic/models/claude-opus-5-5:streamRawPredict"),
+                &plain
+            ),
+            Provider::Anthropic
         );
     }
 

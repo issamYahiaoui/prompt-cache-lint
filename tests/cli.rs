@@ -172,6 +172,35 @@ fn openai_responses_instructions_change_is_system_changed() {
 }
 
 #[test]
+fn bedrock_invoke_calls_price_like_the_claude_api() {
+    let (direct, _) = json_report("fixtures/broken/system-changed.jsonl");
+    let (bedrock, code) = json_report("fixtures/bedrock/system-changed.jsonl");
+    assert_eq!(code, 1);
+    assert_eq!(rules(&bedrock, "error"), vec!["system-changed".to_string()]);
+    let (d, b) = (&direct["findings"][0], &bedrock["findings"][0]);
+    assert_eq!(b["model"], "global.anthropic.claude-sonnet-5-5");
+    assert_eq!(b["changed"], d["changed"]);
+    assert_eq!(b["lost_tokens"], d["lost_tokens"]);
+    assert!(b["wasted_usd"].as_f64().is_some_and(|usd| usd > 0.0));
+    assert_eq!(b["wasted_usd"], d["wasted_usd"]);
+}
+
+#[test]
+fn vertex_raw_predict_calls_price_through_the_at_alias() {
+    let (report, code) = json_report("fixtures/vertex/system-changed.jsonl");
+    assert_eq!(code, 1);
+    assert_eq!(rules(&report, "error"), vec!["system-changed".to_string()]);
+    let f = &report["findings"][0];
+    assert_eq!(f["model"], "claude-haiku-4-5@20251001");
+    let tokens = f["lost_tokens"].as_f64().expect("tokens");
+    // Above Haiku 4.5's 4,096-token minimum, priced at its 1.25 write and 0.10 read.
+    assert!(tokens > 4096.0, "{tokens}");
+    let expected = (tokens * (1.25 - 0.1)).round() / 1e6;
+    let usd = f["wasted_usd"].as_f64().expect("priced");
+    assert!((usd - expected).abs() < 1e-9, "{usd}");
+}
+
+#[test]
 fn config_file_accepts_a_known_date_in_the_prompt() {
     let fixture = "fixtures/accepted/docs-date.jsonl";
     let out = run(&[fixture, "--fail-on", "warning"]);
