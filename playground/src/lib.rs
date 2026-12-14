@@ -131,6 +131,15 @@ mod tests {
     }
 
     #[test]
+    fn lints_and_prices_a_bedrock_log() {
+        let out = parsed(&lint_text(&fixture("bedrock/system-changed.jsonl"), None));
+        let finding = &out["report"]["findings"][0];
+        assert_eq!(finding["rule"], "system-changed");
+        assert_eq!(finding["model"], "global.anthropic.claude-sonnet-5-5");
+        assert!(finding["wasted_usd"].as_f64().unwrap_or_default() > 0.0);
+    }
+
+    #[test]
     fn clean_fixture_has_no_findings() {
         let out = parsed(&lint_text(
             &fixture("clean/anthropic-conversation.jsonl"),

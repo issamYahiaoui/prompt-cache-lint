@@ -103,3 +103,27 @@ os.makedirs("fixtures/split", exist_ok=True)
 jsonl("fixtures/interleaved/sessions.jsonl", [alice[0], bob[0], alice[1], bob[1], alice[2]])
 jsonl("fixtures/split/alice.jsonl", alice)
 jsonl("fixtures/split/bob.jsonl", bob)
+
+# Bedrock and Vertex AI: the system-changed pair as each platform records it. The model id is
+# in the URL, not the body, and the body carries `anthropic_version` instead.
+def platform(body, version):
+    body = {k: v for k, v in body.items() if k != "model"}
+    return {"anthropic_version": version, **body}
+def call(url, body):
+    return {"request": {"method": "POST", "url": url, "body": body}, "response": {"status": 200}}
+EDITED = POLICY.replace("at most four sentences", "at most three sentences", 1)
+os.makedirs("fixtures/bedrock", exist_ok=True)
+BEDROCK = "https://bedrock-runtime.us-west-2.amazonaws.com/model/global.anthropic.claude-sonnet-5-5/invoke"
+jsonl("fixtures/bedrock/system-changed.jsonl", [
+    call(BEDROCK, platform(anthropic(POLICY, c1), "bedrock-2023-05-31")),
+    call(BEDROCK, platform(anthropic(EDITED, c2), "bedrock-2023-05-31"))])
+# Vertex AI on Haiku 4.5, whose id takes `@` before the snapshot date and whose minimum
+# cacheable prefix is 4,096 tokens, so the system prompt is four policies long.
+os.makedirs("fixtures/vertex", exist_ok=True)
+VERTEX = ("https://aiplatform.googleapis.com/v1/projects/my-project/locations/global"
+          "/publishers/anthropic/models/claude-haiku-4-5@20251001:rawPredict")
+LONG = "\n".join([POLICY] * 4)
+jsonl("fixtures/vertex/system-changed.jsonl", [
+    call(VERTEX, platform(anthropic(LONG, c1), "vertex-2023-10-16")),
+    call(VERTEX, platform(anthropic(LONG.replace("at most four sentences", "at most three sentences", 1), c2),
+                          "vertex-2023-10-16"))])
