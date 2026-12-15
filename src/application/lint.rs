@@ -9,6 +9,7 @@ use crate::domain::analysis::{CacheOutcome, analyse};
 use crate::domain::cost::{LostTokens, PriceTable, estimate_tokens, wasted_usd};
 use crate::domain::diff::diverge;
 use crate::domain::finding::{Finding, Severity};
+use crate::domain::projection::{Projection, project};
 use crate::domain::request::Request;
 use crate::domain::rules::{RuleContext, prefix_changed, registry};
 use crate::domain::suppression::{Suppression, is_suppressed};
@@ -32,6 +33,9 @@ pub struct Totals {
     pub unpriced_models: Vec<String>,
     /// Findings silenced by the config file; left out of every other total.
     pub suppressed: usize,
+    /// Waste scaled to a daily request count, when one was given.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub projection: Option<Projection>,
 }
 
 /// Everything a run found.
@@ -49,6 +53,17 @@ impl Report {
     /// Highest severity found, if any.
     pub fn worst(&self) -> Option<Severity> {
         self.findings.iter().map(|f| f.severity).max()
+    }
+
+    /// Add the monthly waste at `requests_per_day` to the totals.
+    pub fn project_monthly(&mut self, requests_per_day: u64) {
+        let t = &self.totals;
+        self.totals.projection = Some(project(
+            t.wasted_usd,
+            t.lost_tokens,
+            self.requests,
+            requests_per_day,
+        ));
     }
 }
 
@@ -162,6 +177,7 @@ pub fn lint(
             + 0.0,
         unpriced_models: unpriced.into_iter().collect(),
         suppressed,
+        projection: None,
     };
     Report {
         version: env!("CARGO_PKG_VERSION").to_string(),
@@ -292,6 +308,21 @@ mod tests {
         assert_eq!(report.totals.suppressed, 1);
         assert_eq!((report.totals.errors, report.totals.lost_tokens), (0, 0));
         assert_eq!(report.totals.wasted_usd, 0.0);
+    }
+
+    #[test]
+    fn projection_scales_the_run_totals() {
+        let stream = RequestStream {
+            name: "s".into(),
+            requests: vec![req("1", &"x".repeat(4000)), req("2", &"y".repeat(4000))],
+        };
+        let mut report = lint(&[stream], &prices(), &[]);
+        assert_eq!(report.totals.projection, None);
+        report.project_monthly(1000);
+        let p = report.totals.projection.expect("projected");
+        // $0.0024 over 2 requests, 1000 a day for 30 days: 0.0024 / 2 * 30,000 = $36.
+        assert!((p.monthly_wasted_usd - 36.0).abs() < 1e-9);
+        assert_eq!(p.monthly_lost_tokens, 15_000_000);
     }
 
     #[test]

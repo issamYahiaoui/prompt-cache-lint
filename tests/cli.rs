@@ -314,3 +314,45 @@ fn group_by_rejects_what_is_not_a_json_pointer() {
     assert_eq!(out.status.code(), Some(2));
     assert!(String::from_utf8_lossy(&out.stderr).contains("JSON Pointer"));
 }
+
+#[test]
+fn requests_per_day_projects_the_monthly_waste() {
+    let path = "fixtures/broken/system-changed.jsonl";
+    let (plain, _) = json_report(path);
+    assert!(plain["totals"].get("projection").is_none());
+
+    let out = run(&[path, "--format", "json", "--requests-per-day", "5000"]);
+    let report: Value = serde_json::from_slice(&out.stdout).expect("valid JSON report");
+    let totals = &report["totals"];
+    let projection = &totals["projection"];
+    let requests = report["requests"].as_f64().expect("requests");
+    let wasted = totals["wasted_usd"].as_f64().expect("wasted_usd");
+    assert!(wasted > 0.0);
+    let expected = (wasted / requests * 5000.0 * 30.0 * 100.0).round() / 100.0;
+    assert_eq!(projection["monthly_wasted_usd"].as_f64(), Some(expected));
+    assert_eq!(projection["requests_per_day"], 5000);
+    assert_eq!(projection["days_per_month"], 30);
+    assert_eq!(
+        projection["formula"],
+        "wasted_usd / requests * requests_per_day * 30"
+    );
+
+    let out = run(&[path, "--no-color", "--requests-per-day", "5000"]);
+    let text = String::from_utf8_lossy(&out.stdout);
+    assert!(
+        text.contains(&format!("Projected: est. ${expected:.2}")),
+        "{text}"
+    );
+    assert!(
+        text.contains("requests read * 5000 requests a day * 30 days"),
+        "{text}"
+    );
+}
+
+#[test]
+fn requests_per_day_must_be_a_positive_whole_number() {
+    for bad in ["0", "-3", "1.5", "many"] {
+        let out = run(&["fixtures/clean", "--requests-per-day", bad]);
+        assert_eq!(out.status.code(), Some(2), "{bad}");
+    }
+}
