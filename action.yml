@@ -24,6 +24,10 @@ inputs:
     description: "Optional JSON Pointer to a conversation key, such as /metadata/user_id, to pair interleaved conversations."
     required: false
     default: ""
+  requests-per-day:
+    description: "Optional daily request count; adds the projected monthly waste to every report."
+    required: false
+    default: ""
   upload-sarif:
     description: "true to upload the SARIF report to GitHub code scanning; needs the security-events: write permission."
     required: false
@@ -51,12 +55,14 @@ runs:
         PRICES: ${{ inputs.prices }}
         CONFIG: ${{ inputs.config }}
         GROUP_BY: ${{ inputs.group-by }}
+        REQUESTS_PER_DAY: ${{ inputs.requests-per-day }}
       run: |
         bin="$RUNNER_TEMP/thrift/bin/prompt-cache-lint"
         args=()
         [ -n "$PRICES" ] && args+=(--prices "$PRICES")
         [ -n "$CONFIG" ] && args+=(--config "$CONFIG")
         [ -n "$GROUP_BY" ] && args+=(--group-by "$GROUP_BY")
+        [ -n "$REQUESTS_PER_DAY" ] && args+=(--requests-per-day "$REQUESTS_PER_DAY")
         read -r -a paths <<< "$PATHS"
         report="$RUNNER_TEMP/thrift-report.json"
         sarif="$RUNNER_TEMP/thrift.sarif"
@@ -79,11 +85,13 @@ runs:
         PRICES: ${{ inputs.prices }}
         CONFIG: ${{ inputs.config }}
         GROUP_BY: ${{ inputs.group-by }}
+        REQUESTS_PER_DAY: ${{ inputs.requests-per-day }}
       run: |
         bin="$RUNNER_TEMP/thrift/bin/prompt-cache-lint"
         args=()
         [ -n "$PRICES" ] && args+=(--prices "$PRICES")
         [ -n "$CONFIG" ] && args+=(--config "$CONFIG")
         [ -n "$GROUP_BY" ] && args+=(--group-by "$GROUP_BY")
+        [ -n "$REQUESTS_PER_DAY" ] && args+=(--requests-per-day "$REQUESTS_PER_DAY")
         read -r -a paths <<< "$PATHS"
         "$bin" "${paths[@]}" "${args[@]}" --no-color --fail-on "$FAIL_ON"

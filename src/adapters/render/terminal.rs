@@ -121,6 +121,7 @@ pub fn render(report: &Report, color: bool) -> String {
     let t = &report.totals;
     if report.findings.is_empty() {
         let _ = writeln!(out, "{}", s.paint("32;1", "No cache breakers found."));
+        projected(&mut out, report);
         accepted(&mut out, t.suppressed);
         return out;
     }
@@ -129,6 +130,7 @@ pub fn render(report: &Report, color: bool) -> String {
         "{} error(s), {} warning(s); ~{} cached tokens lost; est. ${:.4} wasted over these requests.",
         t.errors, t.warnings, t.lost_tokens, t.wasted_usd
     );
+    projected(&mut out, report);
     if !t.unpriced_models.is_empty() {
         let _ = writeln!(
             out,
@@ -138,6 +140,23 @@ pub fn render(report: &Report, color: bool) -> String {
     }
     accepted(&mut out, t.suppressed);
     out
+}
+
+/// The monthly figure and the arithmetic behind it, so a reader can check it.
+fn projected(out: &mut String, report: &Report) {
+    let Some(p) = &report.totals.projection else {
+        return;
+    };
+    let _ = writeln!(
+        out,
+        "Projected: est. ${:.2} and ~{} cached tokens wasted per month at {} requests a day.",
+        p.monthly_wasted_usd, p.monthly_lost_tokens, p.requests_per_day
+    );
+    let _ = writeln!(
+        out,
+        "  = ${:.6} wasted / {} requests read * {} requests a day * {} days",
+        report.totals.wasted_usd, report.requests, p.requests_per_day, p.days_per_month
+    );
 }
 
 /// Say how many findings the config file silenced, so accepted problems stay visible.

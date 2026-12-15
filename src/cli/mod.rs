@@ -72,6 +72,10 @@ struct Cli {
     /// then in the log entry around it.
     #[arg(long, value_name = "JSON-POINTER", value_parser = json_pointer)]
     group_by: Option<String>,
+    /// Requests your application sends per day. Adds the projected monthly waste to the
+    /// totals: the waste per recorded request, times this number, times 30 days.
+    #[arg(long, value_name = "N", value_parser = clap::value_parser!(u64).range(1..))]
+    requests_per_day: Option<u64>,
     /// Never colour the text report.
     #[arg(long)]
     no_color: bool,
@@ -120,7 +124,10 @@ fn run(cli: Cli) -> Result<u8, String> {
     }
     .load()
     .map_err(|e| e.to_string())?;
-    let report = lint(&streams, &table, &suppressions);
+    let mut report = lint(&streams, &table, &suppressions);
+    if let Some(per_day) = cli.requests_per_day {
+        report.project_monthly(per_day);
+    }
     let color =
         !cli.no_color && std::env::var_os("NO_COLOR").is_none() && std::io::stdout().is_terminal();
     let text = match cli.format {

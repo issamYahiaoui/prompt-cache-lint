@@ -14,6 +14,17 @@
 | `totals.wasted_usd` | number | Estimated extra spend, priced models only |
 | `totals.unpriced_models` | string[] | Models with lost tokens but no price |
 | `totals.suppressed` | number | Findings accepted in the config file; left out of `findings[]` and every other total |
+| `totals.projection` | object, optional | Only with `--requests-per-day`; see below |
+
+`totals.projection` scales the run's waste to a daily request count over a 30-day month:
+
+| Field | Type | Meaning |
+|---|---|---|
+| `requests_per_day` | number | The `--requests-per-day` value |
+| `days_per_month` | number | Always `30` |
+| `monthly_wasted_usd` | number | `wasted_usd / requests * requests_per_day * 30`, rounded to cents; `0` when no request was read |
+| `monthly_lost_tokens` | number | `lost_tokens` scaled the same way, rounded to a whole token |
+| `formula` | string | The formula above, as text |
 
 Each finding:
 
