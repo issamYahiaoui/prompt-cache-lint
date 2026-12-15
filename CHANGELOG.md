@@ -1,3 +1,10 @@
+## [0.10.0](https://github.com/issamYahiaoui/prompt-cache-lint/compare/v0.9.0...v0.10.0) (2026-12-15)
+
+### Features
+
+* **action:** pass requests-per-day through to the reports ([d59566c](https://github.com/issamYahiaoui/prompt-cache-lint/commit/d59566c7f6a9c20563306214ef8d4a1b9716d8db))
+* **cli:** project monthly waste with --requests-per-day ([a34d4bb](https://github.com/issamYahiaoui/prompt-cache-lint/commit/a34d4bb1d9451453abd24e35e9179e8462841840))
+
 ## [0.9.0](https://github.com/issamYahiaoui/prompt-cache-lint/compare/v0.8.0...v0.9.0) (2026-12-14)
 
 ### Features
