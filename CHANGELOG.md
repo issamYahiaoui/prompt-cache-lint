@@ -1,3 +1,11 @@
+## [0.11.0](https://github.com/issamYahiaoui/prompt-cache-lint/compare/v0.10.0...v0.11.0) (2026-12-16)
+
+### Features
+
+* **action:** expose the HTML report as the html output ([c174b8f](https://github.com/issamYahiaoui/prompt-cache-lint/commit/c174b8fe7a92f897d6e00d07616fc27cb331e718))
+* **cli:** write a self-contained HTML report with --format html ([7ffb5a6](https://github.com/issamYahiaoui/prompt-cache-lint/commit/7ffb5a6a2a54a43037dc7fe3a496307b0a96672f))
+* **site:** publish the sample report as an HTML page ([3791f1f](https://github.com/issamYahiaoui/prompt-cache-lint/commit/3791f1f354e42c0b954af51ea7f67f52e7d38bdd))
+
 ## [0.10.0](https://github.com/issamYahiaoui/prompt-cache-lint/compare/v0.9.0...v0.10.0) (2026-12-15)
 
 ### Features
