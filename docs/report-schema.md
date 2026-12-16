@@ -63,3 +63,22 @@ log for GitHub code scanning and other SARIF viewers. It holds one run:
 
 The log does not set `partialFingerprints`; GitHub's `upload-sarif` action computes them
 from the files. The exit code follows `--fail-on`, as with the other formats.
+
+## HTML
+
+`prompt-cache-lint --format html` prints one self-contained page: the site's stylesheets and
+script are inlined, so it opens from disk, from a CI artifact or from a web server without
+other files. Only the fonts are loaded by URL, from `fonts/` beside the page; without them
+the page uses system fonts. It shows:
+
+- the totals, with the projection and its formula when `--requests-per-day` is given;
+- a table of findings (severity, rule, request, segment, tokens lost, estimated cost) that
+  sorts by any column and filters by text;
+- each finding with its message and the changed bytes as a diff;
+- the JSON report as a folding tree.
+
+Everything read from the recordings is HTML-escaped. The page makes no network requests
+besides the fonts, and it does not change between runs over the same input. The live site
+publishes the page for the broken fixtures at
+[`/report.html`](https://prompt-cache-lint.mr-issam-yahiaoui.workers.dev/report.html). The
+exit code follows `--fail-on`, as with the other formats.
