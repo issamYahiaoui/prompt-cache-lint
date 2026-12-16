@@ -39,6 +39,9 @@ outputs:
   sarif:
     description: "Path to the SARIF 2.1.0 report."
     value: ${{ steps.lint.outputs.sarif }}
+  html:
+    description: "Path to the self-contained HTML report, to keep with actions/upload-artifact."
+    value: ${{ steps.lint.outputs.html }}
 runs:
   using: "composite"
   steps:
@@ -66,10 +69,13 @@ runs:
         read -r -a paths <<< "$PATHS"
         report="$RUNNER_TEMP/thrift-report.json"
         sarif="$RUNNER_TEMP/thrift.sarif"
+        html="$RUNNER_TEMP/thrift-report.html"
         echo "report=$report" >> "$GITHUB_OUTPUT"
         echo "sarif=$sarif" >> "$GITHUB_OUTPUT"
+        echo "html=$html" >> "$GITHUB_OUTPUT"
         "$bin" "${paths[@]}" "${args[@]}" --format json --fail-on never > "$report"
         "$bin" "${paths[@]}" "${args[@]}" --format sarif --fail-on never > "$sarif"
+        "$bin" "${paths[@]}" "${args[@]}" --format html --fail-on never > "$html"
         { echo '### Thrift: prompt cache report'; echo '```'; "$bin" "${paths[@]}" "${args[@]}" --no-color --fail-on never; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
     - name: Upload SARIF to code scanning
       if: inputs.upload-sarif == 'true'

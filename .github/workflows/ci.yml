@@ -98,11 +98,13 @@ jobs:
           paths: fixtures/clean
           fail-on: warning
           requests-per-day: 1000
-      - name: The action wrote both reports
+      - name: The action wrote every report
         env:
           REPORT: ${{ steps.thrift.outputs.report }}
           SARIF: ${{ steps.thrift.outputs.sarif }}
+          HTML: ${{ steps.thrift.outputs.html }}
         run: |
           jq -e '.findings == []' "$REPORT"
           jq -e '.totals.projection.requests_per_day == 1000' "$REPORT"
           jq -e '.version == "2.1.0" and .runs[0].results == []' "$SARIF"
+          grep -q 'No cache breakers found' "$HTML"
