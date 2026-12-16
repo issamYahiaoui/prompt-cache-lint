@@ -24,6 +24,8 @@ enum Format {
     Json,
     /// SARIF 2.1.0, for GitHub code scanning.
     Sarif,
+    /// One self-contained HTML page, to open in a browser or keep as a CI artifact.
+    Html,
 }
 
 #[derive(Debug, Clone, Copy, ValueEnum)]
@@ -134,6 +136,7 @@ fn run(cli: Cli) -> Result<u8, String> {
         Format::Text => render::terminal::render(&report, color),
         Format::Json => render::json::render(&report),
         Format::Sarif => render::sarif::render(&report, &cwd),
+        Format::Html => render::html::render(&report),
     };
     print!("{text}");
     Ok(exit_code(&report, cli.fail_on))
