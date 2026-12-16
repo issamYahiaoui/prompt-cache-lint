@@ -6,6 +6,7 @@ COPY Cargo.toml Cargo.lock ./
 COPY src ./src
 COPY benches ./benches
 COPY prices ./prices
+COPY site/ink.css site/ink.js site/thrift.css ./site/
 RUN cargo build --release --locked --bin prompt-cache-lint
 
 FROM scratch
