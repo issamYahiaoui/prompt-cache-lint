@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Assemble site/dist for Cloudflare: docs page, playground (WebAssembly), demo,
-# walkthrough and a sample report. Expects `prompt-cache-lint` on PATH and the
-# wasm32-unknown-unknown target installed (`make site` arranges both).
+# walkthrough and a sample report (text, JSON, SARIF and HTML). Expects
+# `prompt-cache-lint` on PATH and the wasm32-unknown-unknown target installed
+# (`make site` arranges both).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 out=site/dist
@@ -24,6 +25,7 @@ cp playground/target/wasm32-unknown-unknown/release/thrift_playground.wasm "$out
 prompt-cache-lint fixtures/broken --no-color --fail-on never > "$out/report.txt"
 prompt-cache-lint fixtures/broken --format json --fail-on never > "$out/report.json"
 prompt-cache-lint fixtures/broken --format sarif --fail-on never > "$out/report.sarif"
+prompt-cache-lint fixtures/broken --format html --fail-on never > "$out/report.html"
 version="$(prompt-cache-lint --version | awk '{print $2}')"
 prices="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["prices"]["version"])' "$out/report.json")"
 

@@ -18,7 +18,7 @@ const edges = () => {
   return misses;
 };
 
-for (const path of ["/", "/playground/", "/404.html"]) {
+for (const path of ["/", "/playground/", "/report.html", "/404.html"]) {
   test(`${path} keeps one left and one right edge`, async ({ page }) => {
     await page.goto(path);
     expect(await page.evaluate(edges)).toEqual([]);
