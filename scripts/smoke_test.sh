@@ -9,10 +9,11 @@ url="${1:?usage: smoke_test.sh <url>}"
 page="$(mktemp)"
 trap 'rm -f "$page"' EXIT
 
-# Fetch a path into $page, retrying while a fresh deploy propagates.
+# Fetch a path into $page, retrying while a fresh deploy propagates. Redirects are followed:
+# Workers static assets answer `/report.html` with a 307 to its canonical `/report`.
 fetch() {
   for attempt in 1 2 3 4 5; do
-    if curl -fsS "$url/$1" -o "$page"; then return 0; fi
+    if curl -fsSL "$url/$1" -o "$page"; then return 0; fi
     echo "GET /$1: attempt $attempt failed; retrying"; sleep $((attempt * 5))
   done
   return 1
