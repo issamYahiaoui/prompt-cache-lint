@@ -1,3 +1,9 @@
+## [0.11.1](https://github.com/issamYahiaoui/prompt-cache-lint/compare/v0.11.0...v0.11.1) (2026-12-17)
+
+### Bug Fixes
+
+* **deploy:** follow redirects in the smoke test ([99d671a](https://github.com/issamYahiaoui/prompt-cache-lint/commit/99d671aa21ad5e05165fdf37fea14a12fcaa98e0))
+
 ## [0.11.0](https://github.com/issamYahiaoui/prompt-cache-lint/compare/v0.10.0...v0.11.0) (2026-12-16)
 
 ### Features
