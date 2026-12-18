@@ -302,6 +302,11 @@ Descriptions below are from each project's own page; check them for current feat
 | [prefixcash](https://pypi.org/project/prefixcash/) | Python, reports where consecutive calls diverge in a session. Thrift adds rules, a price table and CI exit codes in one binary. |
 | [cachecatch](https://socket.dev/npm/package/cachecatch) | npm audit CLI with spend estimates. Thrift is a static binary with no runtime to install. |
 
+## Roadmap
+
+- Check the tape reader against tapes recorded by the current `llm-replay-proxy` release, and commit one as a fixture. The tape shape is inferred today ([ADR 3](docs/adr/0003-input-formats.md)).
+- Price OpenAI models, so their findings report spend and not only lost tokens.
+
 ## Contributing
 
 Bug reports and ideas are welcome in [issues](https://github.com/issamYahiaoui/prompt-cache-lint/issues). Changes per release are in [`CHANGELOG.md`](CHANGELOG.md).
