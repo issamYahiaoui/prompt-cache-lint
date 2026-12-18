@@ -1,3 +1,9 @@
+## [0.11.2](https://github.com/issamYahiaoui/prompt-cache-lint/compare/v0.11.1...v0.11.2) (2026-12-18)
+
+### Bug Fixes
+
+* **deploy:** accept the canonical /report URL in the live report test ([1c0712f](https://github.com/issamYahiaoui/prompt-cache-lint/commit/1c0712f12ac437591c9f47fe355340d5c6418c3b))
+
 ## [0.11.1](https://github.com/issamYahiaoui/prompt-cache-lint/compare/v0.11.0...v0.11.1) (2026-12-17)
 
 ### Bug Fixes
