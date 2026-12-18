@@ -5,7 +5,8 @@ import { expect, test } from "@playwright/test";
 test("the home page links the HTML report", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("link", { name: "HTML report" }).click();
-  await expect(page).toHaveURL(/\/report\.html$/);
+  // Workers static assets redirect `/report.html` to its canonical `/report`; a plain server does not.
+  await expect(page).toHaveURL(/\/report(\.html)?$/);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Prompt cache report");
 });
 
