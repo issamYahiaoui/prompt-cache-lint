@@ -356,3 +356,42 @@ fn requests_per_day_must_be_a_positive_whole_number() {
         assert_eq!(out.status.code(), Some(2), "{bad}");
     }
 }
+
+#[test]
+fn real_tapes_pair_in_recording_order_and_find_nothing() {
+    // Recorded by llm-replay-proxy from its fake LLM: three unrelated prompts, no system.
+    let (report, code) = json_report("fixtures/tapes");
+    assert_eq!(code, 0, "{report}");
+    assert_eq!(report["requests"], 3);
+    assert_eq!(report["pairs"], 2);
+    assert_eq!(report["findings"], serde_json::json!([]));
+}
+
+/// A single-exchange tape around one line of a JSON Lines fixture.
+fn tape_of(body: &str, recorded_at: &str) -> String {
+    format!(
+        r#"{{"version":1,"sequence":1,"recorded_at":"{recorded_at}",
+        "request":{{"method":"POST","path":"/v1/messages","body":{body}}},
+        "response":{{"status":200,"latency_ms":1.0}}}}"#
+    )
+}
+
+#[test]
+fn a_tape_directory_is_one_recording_ordered_by_time_not_name() {
+    let log = std::fs::read_to_string("fixtures/broken/system-changed.jsonl").expect("fixture");
+    let bodies: Vec<&str> = log.lines().filter(|l| !l.trim().is_empty()).collect();
+    let dir = tempfile::tempdir().expect("tempdir");
+    let first = dir.path().join("post-v1-messages-ffff0000.json");
+    let second = dir.path().join("post-v1-messages-0000ffff.json");
+    std::fs::write(&first, tape_of(bodies[0], "2026-12-01T12:00:00Z")).expect("write");
+    std::fs::write(&second, tape_of(bodies[1], "2026-12-01T12:00:00.5Z")).expect("write");
+
+    let (report, code) = json_report(dir.path().to_str().expect("utf8"));
+    assert_eq!(code, 1, "{report}");
+    assert_eq!(report["pairs"], 1);
+    let finding = &report["findings"][0];
+    assert_eq!(finding["rule"], "system-changed");
+    let id = |path: &std::path::Path| format!("{}#1", path.display());
+    assert_eq!(finding["previous"], id(&first));
+    assert_eq!(finding["request"], id(&second));
+}
