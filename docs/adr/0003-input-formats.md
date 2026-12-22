@@ -5,8 +5,9 @@ Date: 2026-12-01. Status: accepted.
 ## Context
 
 Recorded requests arrive as raw request bodies, JSON arrays, JSON Lines, or tapes written
-by `llm-replay-proxy`. The tape repository is not readable from the session that built
-this, so its exact schema could not be checked.
+by `llm-replay-proxy`. When this reader was first written the tape schema could not be
+checked, so the tape shape was inferred; it was checked against real tapes on 2026-12-22
+(see below).
 
 ## Decision
 
@@ -43,7 +44,21 @@ body, else `unknown`; it is then read as an ordinary Anthropic request. The id i
 recorded, so the report names what was called and requests to different inference profiles
 are not paired. Bedrock's `Converse` API has its own body shape and is out of scope.
 
+`llm-replay-proxy` tapes (checked 2026-12-22 against its tape format version 1 and the
+tapes its own record scripts commit): each tape is one file holding `version`, `sequence`,
+`recorded_at`, a `request` with `method`, `path` and the JSON `body`, and a `response`. The
+file name is a hash of the request, so name order is not call order, and one file alone
+never forms a pair. `FileSource` therefore treats a file that is exactly one such object as
+a single-exchange tape and joins the tapes of one directory into one stream, sorted by
+`recorded_at` (fraction padded to nanoseconds so text order is time order), then
+`sequence`, then path. Each directory is its own stream, which matches the proxy's scopes
+(one subdirectory per scope). With `--group-by` the key split is applied per tape and the
+pieces with the same key are joined, so conversations stay apart. Request ids keep the tape
+file name, so findings point at the file to open. Real tapes are committed in
+`fixtures/tapes/` and linted in a test.
+
 ## Consequences
 
-Most logging setups work without configuration. Verifying the reader against real
-`llm-replay-proxy` tapes is the first backlog item.
+Most logging setups work without configuration. A tape directory is linted as one
+recording without flags. Tapes from different runs in the same directory are compared
+across the run boundary; recording each run into its own scope avoids that.
