@@ -87,7 +87,12 @@ config file or bad arguments.
 Input: request bodies (Anthropic Messages, OpenAI Chat Completions or OpenAI Responses) as
 one JSON object, an array or JSON Lines, or tapes with `interactions`/`entries`/`requests`
 whose `request.body` is an object or a JSON string. Non-LLM entries, such as embeddings
-calls, are skipped. For the Responses API, `instructions` and any leading `system` or
+calls, are skipped.
+
+A directory of `llm-replay-proxy` tapes, which hold one request per file, is read as one
+recording: its tapes are compared in the order of their `recorded_at` time, not by file
+name, and each tape scope (subdirectory) is a recording of its own. Findings name the tape
+file. `fixtures/tapes/` holds tapes recorded by `llm-replay-proxy` itself. For the Responses API, `instructions` and any leading `system` or
 `developer` input items form the system prompt, so editing them is a `system-changed` error.
 
 ### Amazon Bedrock and Vertex AI
@@ -304,7 +309,6 @@ Descriptions below are from each project's own page; check them for current feat
 
 ## Roadmap
 
-- Check the tape reader against tapes recorded by the current `llm-replay-proxy` release, and commit one as a fixture. The tape shape is inferred today ([ADR 3](docs/adr/0003-input-formats.md)).
 - Price OpenAI models, so their findings report spend and not only lost tokens.
 
 ## Contributing
