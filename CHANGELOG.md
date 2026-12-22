@@ -1,3 +1,9 @@
+## [0.12.0](https://github.com/issamYahiaoui/prompt-cache-lint/compare/v0.11.2...v0.12.0) (2026-12-22)
+
+### Features
+
+* **readers:** lint a directory of single-exchange tapes as one recording ([edd8d2e](https://github.com/issamYahiaoui/prompt-cache-lint/commit/edd8d2e9c63e9ca931b4e59eea1373187a7674c2))
+
 ## [0.11.2](https://github.com/issamYahiaoui/prompt-cache-lint/compare/v0.11.1...v0.11.2) (2026-12-18)
 
 ### Bug Fixes
